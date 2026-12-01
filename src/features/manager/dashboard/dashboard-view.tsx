@@ -9,6 +9,7 @@ import {
   getDashboard,
   type AccountBalance,
   type Dashboard,
+  type EmployeeTotal,
   type Kpis,
   type SubcategoryTotal,
 } from "@/lib/api";
@@ -133,6 +134,7 @@ function Insights({ dashboard }: { dashboard: Dashboard }) {
 
 function Charts({ dashboard }: { dashboard: Dashboard }) {
   const { kpis, series, breakdowns, balances, period } = dashboard;
+  const employeeRows = dashboard.by_employee ?? [];
   const current = kpis.current;
   const trend = useMemo(() => trendPoints(series), [series]);
   const steps = useMemo(() => waterfallSteps(current), [current]);
@@ -253,6 +255,26 @@ function Charts({ dashboard }: { dashboard: Dashboard }) {
         >
           <BarList items={weekdayItems} total={0} totalLabel="" showShare={false} />
         </ChartCard>
+      )}
+
+      {employeeRows.length > 0 && (
+        <Section title="Pengeluaran per karyawan" description="Pengeluaran yang dicatat untuk karyawan pada periode ini." className="lg:col-span-2">
+          <DataTable<EmployeeTotal>
+            caption="Pengeluaran setiap karyawan"
+            columns={[
+              { id: "employee", header: "Karyawan", phone: "primary", cell: (row) => <span className="font-semibold">{row.employee_name}</span> },
+              { id: "subcategory", header: "Rincian", phone: "secondary", cell: (row) => row.subcategory_name },
+              { id: "count", header: "Jumlah catatan", numeric: true, phone: "subAmount", cell: (row) => row.count },
+              { id: "total", header: "Total (IDR)", numeric: true, phone: "amount", cell: (row) => formatIDR(row.total) },
+            ]}
+            rows={employeeRows}
+            rowKey={(row) => `${row.employee_id}:${row.subcategory_name}`}
+            footer={{
+              count: employeeRows.reduce((sum, row) => sum + row.count, 0),
+              total: formatIDR(employeeRows.reduce((sum, row) => sum + row.total, 0)),
+            }}
+          />
+        </Section>
       )}
 
       <Section title="Saldo kas" description={`Per ${formatDate(period.to)}. Total semua kas: ${formatIDR(totalBalance)}.`} className="lg:col-span-2">

@@ -7,6 +7,7 @@ import {
   DatabaseBackup,
   FilePlus2,
   FileText,
+  IdCard,
   Inbox,
   LayoutDashboard,
   Plus,
@@ -66,6 +67,7 @@ const PENGATURAN: NavLink[] = [
   { key: "pengaturan-kas", href: "/pengaturan/kas/", label: "Kas", title: "Pengaturan Kas", icon: Wallet },
   { key: "pengaturan-kategori", href: "/pengaturan/kategori/", label: "Kategori", title: "Pengaturan Kategori", icon: Tags },
   { key: "pengaturan-pengguna", href: "/pengaturan/pengguna/", label: "Pengguna", title: "Pengaturan Pengguna", icon: Users },
+  { key: "pengaturan-karyawan", href: "/pengaturan/karyawan/", label: "Karyawan", title: "Pengaturan Karyawan", icon: IdCard },
   { key: "cadangan", href: "/pengaturan/cadangan/", label: "Cadangan data", icon: DatabaseBackup },
   { key: "pengaturan-invoice", href: "/pengaturan/invoice/", label: "Profil Perusahaan Saya", icon: Building2 },
 ];

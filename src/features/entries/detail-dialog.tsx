@@ -71,6 +71,7 @@ function EntryFacts({ row }: { row: EntryListRow }) {
             <Fact label="Kas">{row.account_name}</Fact>
             <Fact label="Kategori">{row.category_name}</Fact>
             <Fact label={row.category_code === "SALES_TO" ? "Nama sales" : "Rincian"}>{row.subcategory_name}</Fact>
+            {row.employee_name && <Fact label="Untuk karyawan">{row.employee_name}</Fact>}
           </>
         )}
         {row.is_in_out && <Fact label="Transaksi In-Out">Ya</Fact>}

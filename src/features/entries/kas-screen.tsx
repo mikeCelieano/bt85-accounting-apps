@@ -297,7 +297,8 @@ function KasPage({ account, rawMonth }: { account: Account; rawMonth: string | n
 
   const bookResult = book.data;
 
-  const monthFigures = entries && (
+  // Staff see only the current balance of their kas, never period totals.
+  const monthFigures = me.role === "manager" && entries && (
     <div className="@container">
       <p className="grid grid-cols-1 gap-x-4 gap-y-1 text-base text-ink @min-[22rem]:grid-cols-2 sm:flex sm:flex-wrap sm:gap-x-2">
         <MonthFigure label="Saldo awal" value={entries.opening} />

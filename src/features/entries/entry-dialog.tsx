@@ -115,7 +115,7 @@ export function EntryDialog({ open, kind: initialKind, accountId, accountName, t
 
   const changeKind = (next: EntryKind) => {
     setKind(next);
-    setValues((current) => ({ ...current, categoryId: "", subcategoryId: "", destinationId: "", isInOut: false }));
+    setValues((current) => ({ ...current, categoryId: "", subcategoryId: "", destinationId: "", isInOut: false, employeeId: "" }));
     setErrors({});
     setError(null);
   };
@@ -197,7 +197,7 @@ export function EntryDialog({ open, kind: initialKind, accountId, accountName, t
 
   const submit = async () => {
     if (busy.current || !loaded) return;
-    const found = validate(kind, effective, rules);
+    const found = validate(kind, effective, rules, loaded ?? undefined);
     setErrors(found);
     const missingReason = proposal && reason.trim() === "";
     setReasonError(missingReason ? "Isi alasan pengajuan." : null);

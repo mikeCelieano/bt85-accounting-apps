@@ -1,11 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Banner, Button, Checkbox, Combobox, DateField, LayerLink, MoneyInput, Select, TextArea } from "@/components/ui";
-import type { EntryKind, ReferenceData } from "@/lib/api";
+import { Banner, Button, Checkbox, Combobox, DateField, FieldError, LayerLink, MoneyInput, Select, TextArea } from "@/components/ui";
+import type { EntryKind, ReferenceData, ReferenceEmployee } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { formatIDR } from "@/lib/format";
-import { findCategory, NOTE_MAX, type DateRules, type FormErrors, type FormValues } from "./form-model";
+import { findCategory, isPerEmployee, NOTE_MAX, type DateRules, type FormErrors, type FormValues } from "./form-model";
 import { KIND_LABEL } from "./labels";
 
 type SourceBalance = { name: string; amount: number };
@@ -24,6 +24,8 @@ type Props = {
   sourceBalance?: SourceBalance | null;
   /** Shown right under the date, e.g. the note that another date needs approval. */
   afterDate?: ReactNode;
+  /** The employee an entry already has, kept in the list even after that person was deactivated. */
+  currentEmployee?: ReferenceEmployee | null;
   disabled?: boolean;
 };
 
@@ -36,6 +38,7 @@ const KINDS: EntryKind[] = ["inflow", "outflow", "transfer"];
 
 const NEEDS_TWO_KAS = "Transfer butuh minimal 2 kas.";
 const NO_SALES_NAMES = "Belum ada nama sales.";
+const NO_EMPLOYEES = "Belum ada karyawan.";
 
 function FixedText({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -58,6 +61,7 @@ export function EntryFields({
   rules,
   sourceBalance,
   afterDate,
+  currentEmployee,
   disabled,
 }: Props) {
   const me = useMe();
@@ -69,6 +73,9 @@ export function EntryFields({
   const category = isTransfer ? undefined : findCategory(reference, values.categoryId);
   const categories = reference.categories.filter((item) => item.kind === kind);
   const noSalesNames = category?.code === "SALES_TO" && category.subcategories.every((sub) => sub.code === "OTHERS");
+  const perEmployee = kind === "outflow" && isPerEmployee(reference, values.categoryId, values.subcategoryId);
+  const employees = [...(reference.employees ?? [])];
+  if (currentEmployee && !employees.some((employee) => employee.id === currentEmployee.id)) employees.push(currentEmployee);
 
   const kindField = (
     <div data-field="kind">
@@ -209,7 +216,7 @@ export function EntryFields({
               placeholder="Pilih kategori"
               disabled={disabled}
               error={errors.category}
-              onChange={(event) => onChange({ categoryId: event.currentTarget.value, subcategoryId: "" })}
+              onChange={(event) => onChange({ categoryId: event.currentTarget.value, subcategoryId: "", employeeId: "" })}
             >
               {categories.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -224,7 +231,12 @@ export function EntryFields({
                 label={category.code === "SALES_TO" ? "Nama sales" : "Rincian"}
                 value={values.subcategoryId || null}
                 options={category.subcategories.map((sub) => ({ value: sub.id, label: sub.name }))}
-                onChange={(subcategoryId) => onChange({ subcategoryId })}
+                onChange={(subcategoryId) =>
+                  onChange({
+                    subcategoryId,
+                    employeeId: category.subcategories.find((sub) => sub.id === subcategoryId)?.per_employee ? values.employeeId : "",
+                  })
+                }
                 error={errors.subcategory}
                 disabled={disabled}
               />
@@ -245,6 +257,33 @@ export function EntryFields({
         </>
       )}
 
+      {perEmployee && (
+        <div data-field="employee">
+          {employees.length > 0 ? (
+            <Combobox
+              label="Untuk karyawan"
+              value={values.employeeId || null}
+              options={employees.map((employee) => ({ value: employee.id, label: employee.name }))}
+              onChange={(employeeId) => onChange({ employeeId })}
+              error={errors.employee}
+              disabled={disabled}
+            />
+          ) : (
+            <div className="flex flex-col gap-1 text-base text-ink-soft">
+              {manager ? (
+                <>
+                  <p>{NO_EMPLOYEES}</p>
+                  <LayerLink href="/pengaturan/karyawan/">Tambah karyawan</LayerLink>
+                </>
+              ) : (
+                <p>{`${NO_EMPLOYEES} Hubungi manager.`}</p>
+              )}
+              {errors.employee && <FieldError>{errors.employee}</FieldError>}
+            </div>
+          )}
+        </div>
+      )}
+
       {kind === "outflow" && (
         <Checkbox label="Transaksi In-Out" description={IN_OUT_HELP} checked={values.isInOut} disabled={disabled} onChange={(isInOut) => onChange({ isInOut })} />
       )}
@@ -262,5 +301,5 @@ export function EntryFields({
 }
 
 export function focusField(root: HTMLElement | null, field: string): void {
-  root?.querySelector<HTMLElement>(`[data-field="${field}"] :is(input, select, textarea)`)?.focus();
+  root?.querySelector<HTMLElement>(`[data-field="${field}"] :is(input, select, textarea, button)`)?.focus();
 }

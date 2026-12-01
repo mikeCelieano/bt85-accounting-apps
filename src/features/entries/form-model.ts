@@ -19,9 +19,11 @@ export type FormValues = {
   amount: number | null;
   note: string;
   isInOut: boolean;
+  /** Only for an outflow whose rincian is per employee. */
+  employeeId: string;
 };
 
-export type FieldName = "date" | "account" | "destination" | "category" | "subcategory" | "amount";
+export type FieldName = "date" | "account" | "destination" | "category" | "subcategory" | "employee" | "amount";
 export type FormErrors = Partial<Record<FieldName, string>>;
 
 /** `min` is the staff window start from the server; managers have no lower limit (`min` is null). */
@@ -31,7 +33,7 @@ export const NOTE_MAX = 500;
 export const REASON_MAX = 500;
 
 export function emptyValues(date: string): FormValues {
-  return { date, accountId: "", destinationId: "", categoryId: "", subcategoryId: "", amount: null, note: "", isInOut: false };
+  return { date, accountId: "", destinationId: "", categoryId: "", subcategoryId: "", amount: null, note: "", isInOut: false, employeeId: "" };
 }
 
 export function valuesFromEntry(row: EntryListRow): FormValues {
@@ -44,6 +46,7 @@ export function valuesFromEntry(row: EntryListRow): FormValues {
     amount: row.amount,
     note: row.note ?? "",
     isInOut: row.is_in_out,
+    employeeId: row.employee_id ?? "",
   };
 }
 
@@ -59,11 +62,18 @@ export function valuesFromOutbox(item: OutboxItem): FormValues {
     categoryId: payload.category_id,
     subcategoryId: payload.subcategory_id,
     isInOut: "is_in_out" in payload ? Boolean(payload.is_in_out) : false,
+    employeeId: "employee_id" in payload ? (payload.employee_id ?? "") : "",
   };
 }
 
+/** Whether the chosen rincian asks for an employee. A list saved by an older version has no such flag. */
+export function isPerEmployee(data: ReferenceData, categoryId: string, subcategoryId: string): boolean {
+  const sub = findCategory(data, categoryId)?.subcategories.find((item) => item.id === subcategoryId);
+  return sub?.per_employee === true;
+}
+
 /** What is wrong with the date right now, as the field should say it; null when it can be saved. */
-export function validate(kind: EntryKind, values: FormValues, rules: DateRules): FormErrors {
+export function validate(kind: EntryKind, values: FormValues, rules: DateRules, reference?: ReferenceData): FormErrors {
   const errors: FormErrors = {};
   if (!isIsoDate(values.date)) errors.date = "Isi tanggal.";
   else if (values.date > rules.today) errors.date = messageFor("future_date");
@@ -78,6 +88,8 @@ export function validate(kind: EntryKind, values: FormValues, rules: DateRules):
     errors.category = "Pilih kategori.";
   } else if (!values.subcategoryId) {
     errors.subcategory = "Pilih rincian.";
+  } else if (kind === "outflow" && reference && isPerEmployee(reference, values.categoryId, values.subcategoryId) && !values.employeeId) {
+    errors.employee = messageFor("employee_required");
   }
 
   if (values.amount === null || values.amount <= 0) errors.amount = "Isi jumlah uang.";
@@ -90,6 +102,7 @@ const FIELD_OF: Partial<Record<keyof FormValues, FieldName>> = {
   destinationId: "destination",
   categoryId: "category",
   subcategoryId: "subcategory",
+  employeeId: "employee",
   amount: "amount",
 };
 
@@ -103,7 +116,7 @@ export function withoutErrors(errors: FormErrors, patch: Partial<FormValues>): F
   return next;
 }
 
-const FIELD_ORDER: FieldName[] = ["date", "account", "destination", "amount", "category", "subcategory"];
+const FIELD_ORDER: FieldName[] = ["date", "account", "destination", "amount", "category", "subcategory", "employee"];
 
 export function firstInvalid(errors: FormErrors): FieldName | null {
   return FIELD_ORDER.find((field) => errors[field]) ?? null;
@@ -123,7 +136,7 @@ export function toPayload(kind: EntryKind, values: FormValues, id: string): Outb
     return { ...base, source_account_id: values.accountId, destination_account_id: values.destinationId };
   }
   const entry = { ...base, account_id: values.accountId, category_id: values.categoryId, subcategory_id: values.subcategoryId };
-  return kind === "outflow" ? { ...entry, is_in_out: values.isInOut } : entry;
+  return kind === "outflow" ? { ...entry, is_in_out: values.isInOut, employee_id: values.employeeId || null } : entry;
 }
 
 export function findCategory(data: ReferenceData, categoryId: string): ReferenceCategory | undefined {
@@ -138,6 +151,7 @@ export function summaryNames(kind: EntryKind, values: FormValues, data: Referenc
     subcategory: category?.subcategories.find((sub) => sub.id === values.subcategoryId)?.name ?? null,
     account: name(values.accountId),
     counter_account: kind === "transfer" ? name(values.destinationId) : null,
+    employee: kind === "outflow" && values.employeeId ? (data.employees ?? []).find((item) => item.id === values.employeeId)?.name ?? null : null,
   };
 }
 
@@ -158,6 +172,7 @@ export function proposedChanges(kind: EntryKind, row: EntryListRow, values: Form
   if (values.categoryId !== row.category_id) changes.category_id = values.categoryId;
   if (values.subcategoryId !== row.subcategory_id) changes.subcategory_id = values.subcategoryId;
   if (kind === "outflow" && values.isInOut !== row.is_in_out) changes.is_in_out = values.isInOut;
+  if (kind === "outflow" && values.employeeId !== (row.employee_id ?? "")) changes.employee_id = values.employeeId || null;
   return changes;
 }
 

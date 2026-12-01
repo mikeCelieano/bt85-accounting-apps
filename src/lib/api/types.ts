@@ -11,7 +11,9 @@ export type DateRange = { from: string; to: string };
 
 type Table<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
-export type ReferenceSubcategory = { id: string; name: string; code: "OTHERS" | null };
+/** `per_employee` is missing in a list saved by an older version of the app; read it as false. */
+export type ReferenceSubcategory = { id: string; name: string; code: "OTHERS" | null; per_employee?: boolean };
+export type ReferenceEmployee = { id: string; name: string };
 export type ReferenceCategory = {
   id: string;
   kind: CategoryKind;
@@ -20,7 +22,8 @@ export type ReferenceCategory = {
   subcategories: ReferenceSubcategory[];
 };
 export type ReferenceAccount = { id: string; name: string; is_default: boolean; can_use: boolean };
-export type ReferenceData = { accounts: ReferenceAccount[]; categories: ReferenceCategory[] };
+/** `employees` is missing in a list saved by an older version of the app; read it as empty. */
+export type ReferenceData = { accounts: ReferenceAccount[]; categories: ReferenceCategory[]; employees?: ReferenceEmployee[] };
 
 export type AccountBalance = { id: string; name: string; is_default: boolean; is_active: boolean; balance: number };
 export type AccountBalances = { as_of: string; accounts: AccountBalance[] };
@@ -59,6 +62,7 @@ export type OutflowRow = EntryAudit & {
   amount: number;
   note: string | null;
   is_in_out: boolean;
+  employee_id: string | null;
 };
 
 export type TransferRow = EntryAudit & {
@@ -104,6 +108,8 @@ export type EntryListRow = {
   voided_at: string | null;
   void_reason: string | null;
   has_pending_request: boolean;
+  employee_id: string | null;
+  employee_name: string | null;
 };
 
 export type EntryHistoryItem = {
@@ -126,7 +132,8 @@ export type CreateInflowPayload = {
   note?: string | null;
 };
 
-export type CreateOutflowPayload = CreateInflowPayload & { is_in_out?: boolean };
+/** `employee_id` is required when the rincian is marked per employee, and ignored otherwise. */
+export type CreateOutflowPayload = CreateInflowPayload & { is_in_out?: boolean; employee_id?: string | null };
 
 export type CreateTransferPayload = {
   id: string;
@@ -181,6 +188,7 @@ export type ProposedChanges = Partial<{
   amount: number;
   note: string | null;
   is_in_out: boolean;
+  employee_id: string | null;
   source_account_id: string;
   destination_account_id: string;
 }>;
@@ -225,6 +233,8 @@ export type ChangeRequestListRow = ChangeRequestRow & {
   entry_is_in_out: boolean | null;
   entry_current_version: number | null;
   entry_voided_at: string | null;
+  entry_employee_id: string | null;
+  entry_employee_name: string | null;
 };
 
 export type SubmitChangeRequestPayload = {
@@ -319,6 +329,16 @@ export type Dashboard = {
   breakdowns: Breakdowns;
   /** Closing balance of every kas at the end of the period. */
   balances: AccountBalance[];
+  /** Entries that name an employee, voided ones left out; largest total first. */
+  by_employee: EmployeeTotal[];
+};
+
+export type EmployeeTotal = {
+  employee_id: string;
+  employee_name: string;
+  subcategory_name: string;
+  count: number;
+  total: number;
 };
 
 export type CashBookRowFields = {
@@ -346,6 +366,8 @@ export type CashBookRowFields = {
   outflow: number | null;
   created_by: string | null;
   created_by_name: string | null;
+  employee_id: string | null;
+  employee_name: string | null;
   version: number;
   has_pending_request: boolean;
 };
@@ -530,6 +552,7 @@ export type FullBackup = {
   transfers: Table<"transfers">[];
   change_requests: Table<"change_requests">[];
   customers: Table<"customers">[];
+  employees: Table<"employees">[];
   /** At most one row; the logo image is not part of the export. */
   company_profile: Omit<Table<"company_profile">, "id" | "logo_data_url">[];
   invoices: Table<"invoices">[];
@@ -583,6 +606,7 @@ export type AdminSubcategory = {
   code: "OTHERS" | "IN_OUT" | null;
   is_system: boolean;
   is_active: boolean;
+  per_employee: boolean;
   sort_order: number;
   version: number;
   in_use: boolean;
@@ -629,6 +653,29 @@ export type SaveSubcategoryPayload = {
   name: string;
   is_active?: boolean;
   sort_order?: number | null;
+  /** Only for an outflow rincian; leave out to keep the current setting. */
+  per_employee?: boolean | null;
+};
+
+export type AdminEmployee = {
+  id: string;
+  name: string;
+  note: string | null;
+  profile_id: string | null;
+  profile_username: string | null;
+  profile_name: string | null;
+  is_active: boolean;
+  version: number;
+  in_use: boolean;
+};
+
+export type SaveEmployeePayload = {
+  id?: string | null;
+  expected_version?: number | null;
+  name: string;
+  note?: string | null;
+  profile_id?: string | null;
+  is_active?: boolean;
 };
 
 export type AccountRow = Table<"accounts">;

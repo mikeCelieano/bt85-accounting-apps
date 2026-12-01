@@ -313,12 +313,12 @@ export function UsersView() {
       />
       <NoticeBanner notice={notice} />
       {users.state.status === "error" && <ErrorBanner error={users.state.error} onRetry={users.reload} />}
-      {mine?.role === "manager" && mine.signs_invoices && <MySignature userId={mine.user_id} hasSignature={mine.has_signature} onChanged={users.reload} />}
 
       <DataTable<AdminUser>
         caption="Daftar pengguna"
         tableFrom="xl"
         noun="pengguna"
+        scrollHeight="max(16rem, 60dvh)"
         loading={!users.data && users.state.status === "loading"}
         columns={[
           {
@@ -416,6 +416,7 @@ export function UsersView() {
         empty={<EmptyState title="Belum ada pengguna" />}
       />
       <p className="text-base text-ink-soft">{messageFor("self_change")}</p>
+      {mine?.role === "manager" && mine.signs_invoices && <MySignature userId={mine.user_id} hasSignature={mine.has_signature} onChanged={users.reload} />}
 
       {panel?.type === "create" && <ProfileForm key="create" user={null} accounts={accountList} isSelf={false} onDone={done} onClose={() => setPanel(null)} />}
       {panel?.type === "edit" && <ProfileForm key={panel.user.user_id} user={panel.user} accounts={accountList} isSelf={panel.user.user_id === me.user_id} onDone={done} onClose={() => setPanel(null)} />}

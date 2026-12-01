@@ -23,7 +23,7 @@ export function FileButton({ children, accept, onFile, icon: Icon, variant = "se
     <label
       className={cn(
         buttonClasses({ variant, size }),
-        "cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus",
+        "relative cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus",
         "has-disabled:cursor-not-allowed has-disabled:border-line has-disabled:bg-sunken has-disabled:text-placeholder",
         className,
       )}

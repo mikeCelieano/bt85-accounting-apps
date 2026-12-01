@@ -56,7 +56,7 @@ export function ChangeRequestDialog({ open, row, reference, today, onClose, onSe
   const submit = async () => {
     if (busy.current) return;
     if (type === "edit") {
-      const found = validate(row.kind, values, rules);
+      const found = validate(row.kind, values, rules, reference);
       setErrors(found);
       const invalid = firstInvalid(found);
       if (invalid) {
@@ -132,6 +132,7 @@ export function ChangeRequestDialog({ open, row, reference, today, onClose, onSe
             onChange={change}
             reference={reference}
             rules={rules}
+            currentEmployee={row.employee_id && row.employee_name ? { id: row.employee_id, name: row.employee_name } : null}
             disabled={submitting}
           />
         )}

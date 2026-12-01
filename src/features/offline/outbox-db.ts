@@ -15,6 +15,8 @@ export type OutboxSummary = {
   subcategory: string | null;
   account: string;
   counter_account: string | null;
+  /** The employee of a per-employee outflow; missing in items queued by an older version. */
+  employee?: string | null;
 };
 
 export type OutboxItem = {

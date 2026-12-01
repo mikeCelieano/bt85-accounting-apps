@@ -1,4 +1,4 @@
-import { ChevronRight, DatabaseBackup, FileText, Tags, Users, Wallet } from "lucide-react";
+import { ChevronRight, DatabaseBackup, FileText, IdCard, Tags, Users, Wallet } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 
@@ -6,6 +6,7 @@ const ITEMS = [
   { href: "/pengaturan/kas/", label: "Kas", description: "Tambah atau ubah kotak tunai dan rekening, serta saldo awalnya.", icon: Wallet },
   { href: "/pengaturan/kategori/", label: "Kategori", description: "Kategori, rincian, dan daftar sales untuk mengelompokkan catatan.", icon: Tags },
   { href: "/pengaturan/pengguna/", label: "Pengguna", description: "Tambah staf atau manager, atur kas yang boleh dipakai, dan password.", icon: Users },
+  { href: "/pengaturan/karyawan/", label: "Karyawan", description: "Daftar karyawan untuk mencatat pengeluaran per orang, misalnya uang makan.", icon: IdCard },
   { href: "/pengaturan/invoice/", label: "Profil Perusahaan Saya", description: "Nama, alamat, dan logo perusahaan di invoice.", icon: FileText },
   { href: "/pengaturan/cadangan/", label: "Cadangan data", description: "Unduh salinan semua data untuk disimpan di tempat aman.", icon: DatabaseBackup },
 ];

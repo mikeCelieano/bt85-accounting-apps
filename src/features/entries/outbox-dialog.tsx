@@ -90,6 +90,7 @@ export function OutboxDialog({ open, item: initial, onClose, onRepair }: Props) 
                 <Fact label="Kas">{summary.account}</Fact>
                 <Fact label="Kategori">{summary.category}</Fact>
                 <Fact label="Rincian">{summary.subcategory}</Fact>
+                {summary.employee && <Fact label="Untuk karyawan">{summary.employee}</Fact>}
               </>
             )}
             {"is_in_out" in payload && payload.is_in_out && <Fact label="Transaksi In-Out">Ya</Fact>}

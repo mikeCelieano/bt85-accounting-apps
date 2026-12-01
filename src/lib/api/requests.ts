@@ -55,7 +55,9 @@ function canonicalProposal(kind: EntryKind, payload: ProposedEntry): ProposedCha
   }
   const entry = payload as CreateInflowPayload;
   const fields = { ...base, account_id: entry.account_id, category_id: entry.category_id, subcategory_id: entry.subcategory_id };
-  return kind === "outflow" ? { ...fields, is_in_out: (payload as CreateOutflowPayload).is_in_out ?? false } : fields;
+  if (kind !== "outflow") return fields;
+  const outflow = payload as CreateOutflowPayload;
+  return { ...fields, is_in_out: outflow.is_in_out ?? false, employee_id: outflow.employee_id ?? null };
 }
 
 export function cancelChangeRequest(id: string): Promise<ApiResult<ChangeRequestRow>> {

@@ -6,9 +6,11 @@ import {
   getReferenceData,
   listAccountsAdmin,
   listCategoriesAdmin,
+  listEmployeesAdmin,
   ok,
   type AdminAccount,
   type AdminCategory,
+  type AdminEmployee,
   type ApiResult,
   type ChangeRequestListRow,
   type ProposedChanges,
@@ -31,18 +33,20 @@ export type Names = {
   account: (id: string) => string;
   category: (id: string) => string;
   subcategory: (id: string) => string;
+  employee: (id: string) => string;
 };
 
 const UNKNOWN = "(sudah tidak dipakai)";
 
 /** Names for the ids inside a proposed change. Managers see every item, staff only the active ones. */
-type AdminNames = { accounts: AdminAccount[]; categories: AdminCategory[] };
+type AdminNames = { accounts: AdminAccount[]; categories: AdminCategory[]; employees: AdminEmployee[] };
 
 async function loadAdminNames(): Promise<ApiResult<AdminNames>> {
-  const [accounts, categories] = await Promise.all([listAccountsAdmin(), listCategoriesAdmin()]);
+  const [accounts, categories, employees] = await Promise.all([listAccountsAdmin(), listCategoriesAdmin(), listEmployeesAdmin()]);
   if (!accounts.ok) return accounts;
   if (!categories.ok) return categories;
-  return ok({ accounts: accounts.data, categories: categories.data });
+  if (!employees.ok) return employees;
+  return ok({ accounts: accounts.data, categories: categories.data, employees: employees.data });
 }
 
 export function useNames(manager: boolean): Names {
@@ -53,14 +57,17 @@ export function useNames(manager: boolean): Names {
     const accounts = new Map<string, string>();
     const categories = new Map<string, string>();
     const subcategories = new Map<string, string>();
+    const employees = new Map<string, string>();
     if (manager && admin.data) {
       for (const account of admin.data.accounts) accounts.set(account.id, account.name);
+      for (const employee of admin.data.employees) employees.set(employee.id, employee.name);
       for (const category of admin.data.categories) {
         categories.set(category.id, category.name);
         for (const sub of category.subcategories) subcategories.set(sub.id, sub.name);
       }
     } else if (!manager && reference.data) {
       for (const account of reference.data.accounts) accounts.set(account.id, account.name);
+      for (const employee of reference.data.employees ?? []) employees.set(employee.id, employee.name);
       for (const category of reference.data.categories) {
         categories.set(category.id, category.name);
         for (const sub of category.subcategories) subcategories.set(sub.id, sub.name);
@@ -70,6 +77,7 @@ export function useNames(manager: boolean): Names {
       account: (id) => accounts.get(id) ?? UNKNOWN,
       category: (id) => categories.get(id) ?? UNKNOWN,
       subcategory: (id) => subcategories.get(id) ?? UNKNOWN,
+      employee: (id) => employees.get(id) ?? UNKNOWN,
     };
   }, [manager, admin.data, reference.data]);
 }
@@ -151,6 +159,14 @@ function fieldsFor(request: ChangeRequestListRow, names: Names): Field[] {
   ];
   if (request.entry_kind === "outflow") {
     const yesNo = (value: boolean | null | undefined) => (value ? "Ya" : "Tidak");
+    if (request.entry_employee_name || (has("employee_id") && changes.employee_id)) {
+      fields.push({
+        key: "employee",
+        label: "Untuk karyawan",
+        before: request.entry_employee_name ?? "-",
+        after: has("employee_id") ? (changes.employee_id ? names.employee(changes.employee_id) : "-") : (request.entry_employee_name ?? "-"),
+      });
+    }
     fields.push({
       key: "in-out",
       label: "Transaksi In-Out",
@@ -231,6 +247,7 @@ export function CreateDetails({ request }: { request: ChangeRequestListRow }) {
       { label: "Kategori", value: request.entry_category_name ?? "-" },
       { label: "Rincian", value: request.entry_subcategory_name ?? "-" },
     );
+    if (request.entry_employee_name) items.push({ label: "Untuk karyawan", value: request.entry_employee_name });
   }
   items.push({ label: "Nominal", value: <span className="tabular-nums">{request.entry_amount === null ? "-" : formatIDR(request.entry_amount)}</span> });
   items.push({ label: "Deskripsi", value: note(request.entry_note) });
@@ -300,6 +317,7 @@ function proposedLines(changes: ProposedChanges, names: Names): { label: string;
   if (changes.destination_account_id !== undefined) lines.push({ label: "Ke kas", value: names.account(changes.destination_account_id) });
   if (changes.category_id !== undefined) lines.push({ label: "Kategori", value: names.category(changes.category_id) });
   if (changes.subcategory_id !== undefined) lines.push({ label: "Rincian", value: names.subcategory(changes.subcategory_id) });
+  if (changes.employee_id !== undefined) lines.push({ label: "Untuk karyawan", value: changes.employee_id ? names.employee(changes.employee_id) : "-" });
   if (changes.amount !== undefined) lines.push({ label: "Jumlah", value: formatIDR(changes.amount) });
   if (changes.note !== undefined) lines.push({ label: "Catatan", value: note(changes.note) });
   if (changes.is_in_out !== undefined) lines.push({ label: "Transaksi In-Out", value: changes.is_in_out ? "Ya" : "Tidak" });

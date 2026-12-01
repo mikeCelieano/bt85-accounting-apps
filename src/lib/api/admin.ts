@@ -9,9 +9,11 @@ import type {
   AdminUser,
   AdminUsersRequest,
   CategoryRow,
+  AdminEmployee,
   CreateUserPayload,
   ResetMode,
   SaveAccountPayload,
+  SaveEmployeePayload,
   SaveCategoryPayload,
   SaveSubcategoryPayload,
   SubcategoryRow,
@@ -24,6 +26,26 @@ export function listUsersAdmin(): Promise<ApiResult<AdminUser[]>> {
 
 export function listAccountsAdmin(): Promise<ApiResult<AdminAccount[]>> {
   return callRpc<AdminAccount[]>("list_accounts_admin");
+}
+
+export function listEmployeesAdmin(): Promise<ApiResult<AdminEmployee[]>> {
+  return callRpc<AdminEmployee[]>("list_employees_admin");
+}
+
+export function saveEmployee(payload: SaveEmployeePayload): Promise<ApiResult<AdminEmployee>> {
+  return callRpc<AdminEmployee>("save_employee", {
+    p_id: payload.id ?? null,
+    p_expected_version: payload.expected_version ?? null,
+    p_name: payload.name,
+    p_note: payload.note ?? null,
+    p_profile_id: payload.profile_id ?? null,
+    p_is_active: payload.is_active ?? true,
+  });
+}
+
+/** Only an employee no outflow points at can go; otherwise the answer is `in_use` and the employee can be deactivated instead. */
+export function deleteEmployee(id: string): Promise<ApiResult<void>> {
+  return callRpc<void>("delete_employee", { p_id: id });
 }
 
 export function listCategoriesAdmin(): Promise<ApiResult<AdminCategory[]>> {
@@ -73,6 +95,7 @@ export function saveSubcategory(payload: SaveSubcategoryPayload): Promise<ApiRes
     p_name: payload.name,
     p_is_active: payload.is_active ?? true,
     p_sort_order: payload.sort_order ?? null,
+    p_per_employee: payload.per_employee ?? null,
   });
 }
 

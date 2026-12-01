@@ -63,6 +63,8 @@ export type DataTableProps<T> = {
    * fits its width: a table that scrolls sideways is its own scroll container, which cannot stick to the page.
    */
   stickyHeaderTop?: string;
+  /** Caps the rows' height (any CSS length) so they scroll inside their own box with the header pinned, instead of lengthening the page. */
+  scrollHeight?: string;
   /**
    * Replaces a row's stacked card on phones with one tappable control (for example a button that opens the details).
    * Row actions are then left out of the phone layout, and the page size control moves below the list.
@@ -139,6 +141,7 @@ export function DataTable<T>({
   footer,
   footerLabel = "Total",
   stickyHeaderTop,
+  scrollHeight,
   phoneRow,
   hidePhoneSort = false,
   dense = false,
@@ -220,7 +223,10 @@ export function DataTable<T>({
         <span>{noun}</span>
       </label>
     ) : null;
-  const stickable = stickyHeaderTop !== undefined && !scrollsSideways;
+  const boxed = scrollHeight !== undefined;
+  const stickable = boxed || (stickyHeaderTop !== undefined && !scrollsSideways);
+  const headerTop = boxed ? "0px" : stickyHeaderTop;
+  const boxStyle = boxed ? { maxHeight: scrollHeight } : undefined;
   const actionSticky = scrollsSideways;
   const showTable = !loading && total > 0;
 
@@ -338,10 +344,11 @@ export function DataTable<T>({
             aria-label={caption}
             aria-busy={busy || undefined}
             tabIndex={0}
+            style={boxStyle}
             className={cn(
               "hidden rounded-card border border-line bg-surface transition-opacity",
               TABLE_FROM[tableFrom].table,
-              stickable ? "overflow-clip" : "overflow-x-auto",
+              boxed ? "overflow-auto" : stickable ? "overflow-clip" : "overflow-x-auto",
               busy && "opacity-60",
             )}
           >
@@ -357,7 +364,7 @@ export function DataTable<T>({
                         key={column.id}
                         scope="col"
                         aria-sort={column.sortValue ? (sort && active ? (sort.dir === "asc" ? "ascending" : "descending") : "none") : undefined}
-                        style={stickable ? { top: stickyHeaderTop } : undefined}
+                        style={stickable ? { top: headerTop } : undefined}
                         className={cn(
                           "h-target bg-nav py-0 font-bold",
                           dense ? "px-2" : "px-3",
@@ -387,7 +394,7 @@ export function DataTable<T>({
                   {renderAction && (
                     <th
                       scope="col"
-                      style={stickable ? { top: stickyHeaderTop } : undefined}
+                      style={stickable ? { top: headerTop } : undefined}
                       className={cn(
                         "h-target w-px whitespace-nowrap bg-nav px-3 py-0 text-right font-bold",
                         stickable && "sticky z-10",
@@ -452,8 +459,10 @@ export function DataTable<T>({
           <ul
             aria-label={caption}
             aria-busy={busy || undefined}
+            style={boxStyle}
             className={cn(
-              "flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface transition-opacity",
+              "flex flex-col divide-y divide-line rounded-card border border-line bg-surface transition-opacity",
+              boxed ? "overflow-y-auto" : "overflow-hidden",
               TABLE_FROM[tableFrom].stack,
               busy && "opacity-60",
             )}

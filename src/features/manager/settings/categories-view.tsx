@@ -2,7 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { Badge, Button, ChoiceGrid, ConfirmDialog, DataTable, EmptyState, FormDialog, PageHeader, SegmentedControl, SkeletonList, TextField, useToast } from "@/components/ui";
+import { Badge, Button, Checkbox, ChoiceGrid, ConfirmDialog, DataTable, EmptyState, FormDialog, PageHeader, SegmentedControl, SkeletonList, TextField, useToast } from "@/components/ui";
 import {
   deleteCategory,
   deleteSubcategory,
@@ -95,9 +95,11 @@ function SubForm({ panel, onDone, onClose }: { panel: Extract<Panel, { type: "su
   const { category, sub } = panel;
   const sales = isSales(category);
   const [name, setName] = useState(sub?.name ?? "");
+  const [perEmployee, setPerEmployee] = useState(sub?.per_employee ?? false);
   const [nameError, setNameError] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const askEmployee = category.kind === "outflow" && !sub?.is_system;
 
   async function submit() {
     const trimmed = name.trim();
@@ -112,6 +114,7 @@ function SubForm({ panel, onDone, onClose }: { panel: Extract<Panel, { type: "su
       category_id: category.id,
       name: trimmed,
       is_active: sub?.is_active ?? true,
+      per_employee: askEmployee ? perEmployee : undefined,
     });
     setBusy(false);
     if (result.ok) onDone(sub ? `${trimmed} diperbarui.` : `${trimmed} ditambahkan.`);
@@ -120,8 +123,25 @@ function SubForm({ panel, onDone, onClose }: { panel: Extract<Panel, { type: "su
 
   const title = sub ? `Ubah ${sub.name}` : sales ? "Tambah sales" : `Tambah rincian di ${category.name}`;
   return (
-    <FormDialog open title={title} dirty={name !== (sub?.name ?? "")} submitting={busy} error={failure} onClose={onClose} onSubmit={submit}>
+    <FormDialog
+      open
+      title={title}
+      dirty={name !== (sub?.name ?? "") || perEmployee !== (sub?.per_employee ?? false)}
+      submitting={busy}
+      error={failure}
+      onClose={onClose}
+      onSubmit={submit}
+    >
       <TextField label={sales ? "Nama sales" : "Nama rincian"} capitalizeWords value={name} maxLength={NAME_MAX} error={nameError} onChange={(event) => setName(event.target.value)} />
+      {askEmployee && (
+        <Checkbox
+          label="Pengeluaran per karyawan"
+          description="Saat mencatat, wajib pilih karyawan (contoh: uang makan)."
+          checked={perEmployee}
+          disabled={busy}
+          onChange={setPerEmployee}
+        />
+      )}
     </FormDialog>
   );
 }
@@ -150,6 +170,7 @@ function SubTable({
           cell: (sub) => (
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">{sub.name}</span>
+              {sub.per_employee && <Badge>Per karyawan</Badge>}
               {!sub.is_active && <Badge>Diarsipkan</Badge>}
             </span>
           ),

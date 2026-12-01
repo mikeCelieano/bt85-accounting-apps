@@ -31,7 +31,7 @@ const COPY: Record<ResetMode, { title: string; button: string; summary: string; 
       "Kategori tambahan",
       "Riwayat perubahan",
     ],
-    kept: ["Semua akun pengguna", "Profil perusahaan dan logo", "Tanda tangan", "Kategori bawaan beserta Lainnya dan In-Out"],
+    kept: ["Semua akun pengguna", "Daftar karyawan", "Profil perusahaan dan logo", "Tanda tangan", "Kategori bawaan beserta Lainnya dan In-Out"],
     done: "Data transaksi sudah direset.",
   },
   full: {
@@ -46,6 +46,7 @@ const COPY: Record<ResetMode, { title: string; button: string; summary: string; 
       "Kategori tambahan, dan nama kategori bawaan dikembalikan seperti awal",
       "Riwayat perubahan",
       "Semua akun pengguna selain akun Anda",
+      "Daftar karyawan",
       "Profil perusahaan dan logo",
       "Semua tanda tangan, termasuk tanda tangan Anda",
     ],

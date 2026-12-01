@@ -52,7 +52,7 @@ export function EditEntryDialog({ open, row, reference, today, onClose, onSaved,
 
   const submit = async () => {
     if (busy.current) return;
-    const found = validate(row.kind, values, rules);
+    const found = validate(row.kind, values, rules, reference);
     setErrors(found);
     const invalid = firstInvalid(found);
     if (invalid) {
@@ -108,6 +108,7 @@ export function EditEntryDialog({ open, row, reference, today, onClose, onSaved,
           onChange={change}
           reference={reference}
           rules={rules}
+          currentEmployee={row.employee_id && row.employee_name ? { id: row.employee_id, name: row.employee_name } : null}
           disabled={submitting}
         />
       </div>

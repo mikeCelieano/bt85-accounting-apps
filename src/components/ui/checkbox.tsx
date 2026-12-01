@@ -21,7 +21,7 @@ export function Checkbox({ label, description, checked, onChange, name, id, disa
     <label
       htmlFor={inputId}
       className={cn(
-        "group/check flex min-h-target cursor-pointer items-start gap-3 rounded-control border border-edge bg-surface px-[12px] py-[10px]",
+        "group/check relative flex min-h-target cursor-pointer items-start gap-3 rounded-control border border-edge bg-surface px-[12px] py-[10px]",
         "transition-colors duration-150 hover:bg-sunken",
         "has-checked:border-primary has-checked:bg-primary-soft",
         "has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus",
