@@ -1,0 +1,86 @@
+"use client";
+
+import { Banner, SkeletonList } from "@/components/ui";
+import { getEntryHistory, type EntryHistoryItem, type EntryKind, type ReferenceData } from "@/lib/api";
+import { formatDateSafe, formatDateTimeSafe, formatIDR } from "@/lib/format";
+import { useAsyncData } from "./use-async";
+
+const FIELD_LABEL: Record<string, string> = {
+  entry_date: "Tanggal",
+  amount: "Nominal",
+  note: "Deskripsi",
+  account_id: "Kas",
+  source_account_id: "Kas asal",
+  destination_account_id: "Kas tujuan",
+  category_id: "Kategori",
+  subcategory_id: "Rincian",
+  is_in_out: "Transaksi In-Out",
+};
+
+function show(key: string, value: unknown, reference: ReferenceData | null): string {
+  if (value === null || value === undefined || value === "") return "kosong";
+  if (key === "entry_date") return formatDateSafe(String(value));
+  if (key === "amount") return formatIDR(Number(value));
+  if (key === "is_in_out") return value ? "Ya" : "Tidak";
+  if (key.endsWith("account_id")) return reference?.accounts.find((account) => account.id === value)?.name ?? "kas lain";
+  if (key === "category_id") return reference?.categories.find((category) => category.id === value)?.name ?? "kategori lain";
+  if (key === "subcategory_id") {
+    const found = reference?.categories.flatMap((category) => category.subcategories).find((sub) => sub.id === value);
+    return found?.name ?? "rincian lain";
+  }
+  return String(value);
+}
+
+function describe(item: EntryHistoryItem, reference: ReferenceData | null): string[] {
+  if (item.action === "INSERT") return ["Catatan dibuat."];
+  if (item.action === "DELETE") return ["Catatan dihapus."];
+  const before = item.old_data ?? {};
+  const after = item.new_data ?? {};
+  const lines: string[] = [];
+
+  if (!before.voided_at && after.voided_at) {
+    lines.push(after.void_reason ? `Catatan dihapus. Alasan: ${String(after.void_reason)}` : "Catatan dihapus.");
+  } else if (before.voided_at && !after.voided_at) {
+    lines.push("Catatan dipulihkan.");
+  }
+  for (const [key, label] of Object.entries(FIELD_LABEL)) {
+    if (before[key] !== after[key] && (key in before || key in after)) {
+      lines.push(`${label} diubah dari ${show(key, before[key], reference)} menjadi ${show(key, after[key], reference)}.`);
+    }
+  }
+  return lines.length > 0 ? lines : ["Data diperbarui."];
+}
+
+export function EntryHistory({ kind, id, version, reference }: { kind: EntryKind; id: string; version: number; reference: ReferenceData | null }) {
+  const history = useAsyncData(`${kind}:${id}:${version}`, () => getEntryHistory(kind, id));
+
+  return (
+    <section aria-labelledby="riwayat-perubahan" className="flex flex-col gap-2">
+      <h3 id="riwayat-perubahan" className="text-lg font-bold text-ink">
+        Riwayat perubahan
+      </h3>
+      {history.loading ? (
+        <SkeletonList rows={2} />
+      ) : !history.data?.ok ? (
+        <Banner tone="info" action={{ label: "Coba lagi", onClick: history.reload }}>
+          {history.data?.error.message}
+        </Banner>
+      ) : (
+        <ol className="flex flex-col gap-3">
+          {history.data.data.map((item) => (
+            <li key={item.id} className="flex flex-col gap-1 rounded-card border-2 border-line bg-surface p-[14px]">
+              <p className="text-base font-bold text-ink [overflow-wrap:anywhere]">
+                {item.changed_by_name ?? "Sistem"}, {formatDateTimeSafe(item.changed_at)}
+              </p>
+              {describe(item, reference).map((line) => (
+                <p key={line} className="text-base text-ink [overflow-wrap:anywhere]">
+                  {line}
+                </p>
+              ))}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,26 @@
+# dependencies and build output
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+/next-env.d.ts
+
+# local environment and secrets
+.env
+.env.local
+.env.*.local
+.dev.vars
+supabase/functions/.env
+
+# tool state
+.wrangler/
+supabase/.temp/
+supabase/.branches/
+coverage/
+test-results*/
+playwright-report*/
+
+# OS
+.DS_Store
+Thumbs.db
+*.log

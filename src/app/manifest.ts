@@ -1,0 +1,24 @@
+import type { MetadataRoute } from "next";
+
+export const dynamic = "force-static";
+
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    id: "/",
+    name: "BT85",
+    short_name: "BT85",
+    description: "Buku kas kios",
+    lang: "id",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    background_color: "#f2f4f7",
+    theme_color: "#f2f4f7",
+    categories: ["finance", "business"],
+    icons: [
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
+  };
+}
