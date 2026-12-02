@@ -68,6 +68,7 @@ export function ProposalDialog({ open, request, onClose, onWithdrawn }: Props) {
                 <Fact label="Kas">{request.entry_account_name}</Fact>
                 <Fact label="Kategori">{request.entry_category_name}</Fact>
                 <Fact label="Rincian">{request.entry_subcategory_name}</Fact>
+                {request.entry_item_name && <Fact label="Nama barang">{request.entry_item_name}</Fact>}
                 {request.entry_employee_name && <Fact label="Untuk karyawan">{request.entry_employee_name}</Fact>}
               </>
             )}

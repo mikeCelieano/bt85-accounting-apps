@@ -3,6 +3,7 @@
 import { IdCard, Plus } from "lucide-react";
 import { useState } from "react";
 import { Badge, Button, Combobox, ConfirmDialog, DataTable, EmptyState, FormDialog, PageHeader, TextArea, TextField, useToast } from "@/components/ui";
+import { notifyCatalogChanged } from "@/lib/catalog-sync";
 import { deleteEmployee, listEmployeesAdmin, listUsersAdmin, messageFor, saveEmployee, type AdminEmployee, type AdminUser, type ApiResult } from "@/lib/api";
 import { ErrorBanner, NoticeBanner, type Notice } from "../ui";
 import { useApi } from "../use-api";
@@ -90,6 +91,7 @@ export function EmployeesView() {
     setPanel(null);
     setNotice(null);
     toast.success(text);
+    notifyCatalogChanged();
     list.reload();
   }
 
@@ -101,6 +103,7 @@ export function EmployeesView() {
     if (result.ok) {
       setNotice(null);
       toast.success(success);
+      notifyCatalogChanged();
     } else {
       setNotice({ tone: "danger", text: messageFor(result.error.key) });
     }
@@ -168,7 +171,7 @@ export function EmployeesView() {
         rows={employees}
         rowKey={(employee) => employee.id}
         renderAction={(employee, layout) => (
-          <div className={layout === "table" ? "flex justify-end gap-1" : "flex flex-wrap justify-end gap-1"}>
+          <div className={layout === "table" ? "flex justify-end gap-2" : "flex flex-wrap justify-end gap-2!"}>
             <Button variant="ghost" onClick={() => setPanel({ mode: "edit", employee })}>
               Ubah
             </Button>

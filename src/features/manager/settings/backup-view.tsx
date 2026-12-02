@@ -17,11 +17,9 @@ export function BackupView() {
   return (
     <div className="flex max-w-2xl flex-col gap-4">
       <PageHeader title="Cadangan Data" backHref="/pengaturan/" />
-      <Section title="Cadangan lengkap" description="Disarankan mengunduh cadangan data setiap minggu dan menyimpannya di tempat aman.">
+      <Section title="Cadangan lengkap" description="Unduh setiap minggu dan simpan di tempat aman.">
         <div className="flex flex-col gap-3">
-          <p className="text-base text-ink">
-            File Excel berisi semua kas, kategori, pengguna, catatan (termasuk yang dihapus), customer, invoice, permintaan perubahan, dan riwayat perubahan. Tanda tangan dan logo tidak ikut tersimpan.
-          </p>
+          <p className="text-base text-ink-soft">File Excel berisi semua data, termasuk catatan yang sudah dihapus. Tanda tangan dan logo tidak ikut.</p>
           <Button size="lg" icon={Download} loading={busy === "excel"} loadingLabel={BUSY_LABEL} onClick={download} className="w-full sm:w-auto sm:self-start">
             Unduh cadangan data lengkap
           </Button>

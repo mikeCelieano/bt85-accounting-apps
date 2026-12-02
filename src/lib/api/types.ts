@@ -11,8 +11,17 @@ export type DateRange = { from: string; to: string };
 
 type Table<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 
-/** `per_employee` is missing in a list saved by an older version of the app; read it as false. */
-export type ReferenceSubcategory = { id: string; name: string; code: "OTHERS" | null; per_employee?: boolean };
+/** Nama barang of a Pembelian rincian; the one with code `OTHERS` is the default Lainnya. */
+export type ReferenceItem = { id: string; name: string; code: "OTHERS" | null };
+/** `per_employee` and `items` are missing in a list saved by an older version of the app; read them as false and empty. */
+export type ReferenceSubcategory = {
+  id: string;
+  name: string;
+  code: "OTHERS" | null;
+  per_employee?: boolean;
+  /** Active items, Lainnya last; empty for every rincian outside Pembelian. */
+  items?: ReferenceItem[];
+};
 export type ReferenceEmployee = { id: string; name: string };
 export type ReferenceCategory = {
   id: string;
@@ -63,6 +72,7 @@ export type OutflowRow = EntryAudit & {
   note: string | null;
   is_in_out: boolean;
   employee_id: string | null;
+  item_id: string | null;
 };
 
 export type TransferRow = EntryAudit & {
@@ -110,6 +120,9 @@ export type EntryListRow = {
   has_pending_request: boolean;
   employee_id: string | null;
   employee_name: string | null;
+  item_id: string | null;
+  item_name: string | null;
+  item_code: "OTHERS" | null;
 };
 
 export type EntryHistoryItem = {
@@ -132,8 +145,15 @@ export type CreateInflowPayload = {
   note?: string | null;
 };
 
-/** `employee_id` is required when the rincian is marked per employee, and ignored otherwise. */
-export type CreateOutflowPayload = CreateInflowPayload & { is_in_out?: boolean; employee_id?: string | null };
+/**
+ * `employee_id` is required when the rincian is marked per employee, and ignored otherwise.
+ * `item_id` only applies to Pembelian; leave it out for the Lainnya of the rincian.
+ */
+export type CreateOutflowPayload = CreateInflowPayload & {
+  is_in_out?: boolean;
+  employee_id?: string | null;
+  item_id?: string | null;
+};
 
 export type CreateTransferPayload = {
   id: string;
@@ -189,6 +209,8 @@ export type ProposedChanges = Partial<{
   note: string | null;
   is_in_out: boolean;
   employee_id: string | null;
+  /** Without it, an edit that changes the rincian resets the item to the Lainnya of the new rincian. */
+  item_id: string | null;
   source_account_id: string;
   destination_account_id: string;
 }>;
@@ -235,6 +257,9 @@ export type ChangeRequestListRow = ChangeRequestRow & {
   entry_voided_at: string | null;
   entry_employee_id: string | null;
   entry_employee_name: string | null;
+  entry_item_id: string | null;
+  entry_item_name: string | null;
+  entry_item_code: "OTHERS" | null;
 };
 
 export type SubmitChangeRequestPayload = {
@@ -331,6 +356,17 @@ export type Dashboard = {
   balances: AccountBalance[];
   /** Entries that name an employee, voided ones left out; largest total first. */
   by_employee: EmployeeTotal[];
+  /** Pembelian per item, voided entries left out; largest total first. */
+  purchase_by_item: ItemTotal[];
+};
+
+export type ItemTotal = {
+  item_id: string;
+  item_name: string;
+  item_code: "OTHERS" | null;
+  subcategory_name: string;
+  count: number;
+  total: number;
 };
 
 export type EmployeeTotal = {
@@ -368,6 +404,9 @@ export type CashBookRowFields = {
   created_by_name: string | null;
   employee_id: string | null;
   employee_name: string | null;
+  item_id: string | null;
+  item_name: string | null;
+  item_code: "OTHERS" | null;
   version: number;
   has_pending_request: boolean;
 };
@@ -514,6 +553,9 @@ export type ReportOutflow = {
   note: string | null;
   is_in_out: boolean;
   created_by_name: string | null;
+  item_id: string | null;
+  item_name: string | null;
+  item_code: "OTHERS" | null;
 };
 
 export type ReportTransfer = {
@@ -547,6 +589,7 @@ export type FullBackup = {
   account_access: Table<"account_access">[];
   categories: Table<"categories">[];
   subcategories: Table<"subcategories">[];
+  items: Table<"items">[];
   inflows: Table<"inflows">[];
   outflows: Table<"outflows">[];
   transfers: Table<"transfers">[];
@@ -600,6 +643,18 @@ export type AdminAccount = {
   in_use: boolean;
 };
 
+export type AdminItem = {
+  id: string;
+  name: string;
+  code: "OTHERS" | null;
+  is_system: boolean;
+  is_active: boolean;
+  sort_order: number;
+  version: number;
+  /** An outflow points at it, voided ones included; such an item can only be archived. */
+  in_use: boolean;
+};
+
 export type AdminSubcategory = {
   id: string;
   name: string;
@@ -610,6 +665,8 @@ export type AdminSubcategory = {
   sort_order: number;
   version: number;
   in_use: boolean;
+  /** Ordered like the form; empty for every rincian outside Pembelian. */
+  items: AdminItem[];
 };
 
 export type AdminCategory = {
@@ -657,6 +714,16 @@ export type SaveSubcategoryPayload = {
   per_employee?: boolean | null;
 };
 
+/** Omit `id` and `expected_version` to create; the rincian cannot be changed afterwards. */
+export type SaveItemPayload = {
+  id?: string | null;
+  expected_version?: number | null;
+  subcategory_id: string;
+  name: string;
+  is_active?: boolean;
+  sort_order?: number | null;
+};
+
 export type AdminEmployee = {
   id: string;
   name: string;
@@ -681,6 +748,7 @@ export type SaveEmployeePayload = {
 export type AccountRow = Table<"accounts">;
 export type CategoryRow = Table<"categories">;
 export type SubcategoryRow = Table<"subcategories">;
+export type ItemRow = Table<"items">;
 
 export type CreateUserPayload = {
   username: string;

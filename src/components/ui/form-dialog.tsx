@@ -81,10 +81,10 @@ export function FormDialog({
         footer={
           <>
             {footerExtra}
-            <Button variant="secondary" disabled={submitting} onClick={requestClose}>
+            <Button variant="secondary" size="touch" disabled={submitting} onClick={requestClose}>
               {cancelLabel}
             </Button>
-            <Button type="submit" variant={submitVariant} disabled={submitDisabled} loading={submitting} loadingLabel={submittingLabel}>
+            <Button type="submit" variant={submitVariant} size="touch" disabled={submitDisabled} loading={submitting} loadingLabel={submittingLabel}>
               {submitLabel}
             </Button>
           </>

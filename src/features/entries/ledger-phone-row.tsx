@@ -89,29 +89,27 @@ export function LedgerPhoneRow({ line, onOpen }: { line: LedgerLine; onOpen: (li
     >
       <span
         aria-hidden
-        className={cn("flex min-w-[60px] shrink-0 flex-col items-center justify-center px-[6px] py-3 leading-none", voided ? "bg-sunken text-ink-soft" : BLOCK[line.kind])}
+        className={cn("flex min-w-[52px] shrink-0 flex-col items-center justify-center px-1 py-2 leading-none", voided ? "bg-sunken text-ink-soft" : BLOCK[line.kind])}
       >
         <span className="text-2xl font-bold tabular-nums">{formatDayOfMonth(line.date)}</span>
-        <span className="mt-1.5 text-base">{long.split(",")[0].slice(0, 3)}</span>
+        <span className="mt-1 text-base">{long.split(",")[0].slice(0, 3)}</span>
       </span>
-      <span aria-hidden className="@container relative flex min-w-0 flex-1 flex-col gap-1 px-3 py-3">
-        <span className={cn("flex items-center gap-1.5 text-xl font-bold tabular-nums", voided ? "text-ink-soft line-through" : COLOR[line.kind])}>
+      <span aria-hidden className="@container grid min-w-0 flex-1 grid-cols-1 content-center px-3 py-2 @min-[28rem]:grid-cols-[1fr_auto] @min-[28rem]:gap-x-3">
+        <span className={cn("flex min-w-0 items-center gap-1.5 text-lg font-bold leading-tight tabular-nums", voided ? "text-ink-soft line-through" : COLOR[line.kind])}>
           <Icon className="size-5 shrink-0" />
           <span className="min-w-0">{breakable(amount)}</span>
         </span>
-        <span className={cn("min-w-0 [overflow-wrap:anywhere] text-ink", voided && "text-ink-soft line-through")}>{place}</span>
-        {found.length > 0 && (
-          <span className="flex flex-wrap gap-1.5">
-            {found.map((status) => (
-              <span key={status.text} className={cn("rounded-box border px-[6px] text-base font-bold leading-5", CHIP[status.tone])}>
-                {status.text}
-              </span>
-            ))}
-          </span>
-        )}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 leading-tight">
+          <span className={cn("min-w-0 [overflow-wrap:anywhere]", voided ? "text-ink-soft line-through" : "text-ink")}>{place}</span>
+          {found.map((status) => (
+            <span key={status.text} className={cn("rounded-box border px-[6px] text-base font-bold leading-[18px]", CHIP[status.tone])}>
+              {status.text}
+            </span>
+          ))}
+        </span>
         {note && <span className={cn("line-clamp-2 [overflow-wrap:anywhere]", failed ? "font-bold text-bahaya" : "text-ink-soft")}>{note}</span>}
         {balance && (
-          <span className="self-end text-right font-bold tabular-nums text-ink @min-[28rem]:absolute @min-[28rem]:right-3 @min-[28rem]:top-[1.0625rem]">
+          <span className="text-right font-bold leading-tight tabular-nums text-ink @min-[28rem]:col-start-2 @min-[28rem]:row-start-1 @min-[28rem]:self-center">
             Saldo {balance}
           </span>
         )}

@@ -60,17 +60,17 @@ export default function MasukPage() {
   const ready = status === "signedOut";
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-[16px] pb-[max(32px,env(safe-area-inset-bottom))] pt-[max(32px,env(safe-area-inset-top))]">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-5 px-[16px] pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))]">
       <div className="flex items-center gap-3">
-        <Image src="/icons/icon-192.png" alt="" width={48} height={48} className="size-12 rounded-control" priority />
+        <Image src="/icons/icon-192.png" alt="" width={48} height={48} className="size-10 rounded-control" priority />
         <div>
           <p translate="no" className="text-2xl font-bold text-ink">{APP_NAME}</p>
           <p className="text-base text-ink-soft">Buku kas kios</p>
         </div>
       </div>
 
-      <div className="flex flex-col gap-5 rounded-card border border-line bg-surface p-[20px] shadow-card">
-        <h1 className="text-xl font-bold">Masuk</h1>
+      <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-[16px] shadow-card sm:p-[20px]">
+        <h1 className="text-xl font-bold leading-tight">Masuk</h1>
         {ready ? (
           <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
             {formError && <Banner tone="danger">{formError}</Banner>}

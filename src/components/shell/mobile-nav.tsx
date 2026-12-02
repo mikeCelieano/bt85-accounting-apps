@@ -77,12 +77,12 @@ function Drawer({ me, open, onClose }: { me: MyContext; open: boolean; onClose: 
       className="m-0 mr-auto h-dvh max-h-none w-[min(20rem,calc(100vw-2.5rem))] max-w-none overflow-hidden rounded-none bg-nav p-0 text-nav-ink shadow-raised backdrop:bg-ink/60"
     >
       <div className="flex h-full flex-col">
-        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-nav-line pb-2 pl-[max(20px,env(safe-area-inset-left))] pr-3 pt-[max(8px,env(safe-area-inset-top))]">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-nav-line pb-1.5 pl-[max(20px,env(safe-area-inset-left))] pr-3 pt-[max(6px,env(safe-area-inset-top))]">
           <BrandTitle me={me} className="min-w-0 flex-1 basis-32" />
           <button
             type="button"
             onClick={close}
-            className="inline-flex min-h-target shrink-0 items-center gap-2 rounded-control px-3 text-base font-bold text-nav-ink transition-colors duration-150 hover:bg-nav-hover"
+            className="hit-area inline-flex min-h-control shrink-0 items-center gap-2 rounded-control px-3 text-base font-bold text-nav-ink transition-colors duration-150 hover:bg-nav-hover"
           >
             <X aria-hidden className="size-5" />
             Tutup
@@ -114,7 +114,7 @@ export function TopBar({ me }: { me: MyContext }) {
   return (
     <>
       <header ref={headerRef} className={cn("sticky top-0 z-30 border-b border-line bg-surface pl-safe pr-safe pt-safe", !sidebarHidden && "lg:hidden")}>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-[16px] py-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-(--gutter) py-1">
           <div className={sidebarHidden ? "lg:hidden" : undefined}>
             <Button variant="secondary" icon={MenuIcon} aria-haspopup="dialog" onClick={() => setOpen(true)}>
               Menu

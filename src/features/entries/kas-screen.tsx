@@ -25,13 +25,14 @@ import {
 } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { formatDate, formatIDR, formatMonthYear, monthBounds, monthOf } from "@/lib/format";
+import { useCatalogChanges } from "@/lib/catalog-sync";
 import { DetailDialog } from "./detail-dialog";
 import { EntryDialog, type EntryOutcome } from "./entry-dialog";
 import { HomeRedirect, kasHref } from "./home-redirect";
 import { KasHeader, TodayStrip } from "./kas-header";
 import { DELETE_CONSEQUENCE, NEEDS_INTERNET } from "./labels";
 import { InlineEntryActions, BottomEntryActions } from "./entry-actions";
-import { KindSegments, LedgerFiltersPanel } from "./ledger-filters";
+import { DesktopLedgerFilters, KindSegments, PhoneLedgerFilters } from "./ledger-filters";
 import {
   activeFilterCount,
   categoryOptions,
@@ -152,6 +153,7 @@ function KasPage({ account, rawMonth }: { account: Account; rawMonth: string | n
 
   const reference = useReferenceData();
   const balances = useAsyncData(me.user_id, () => loadBalances(me.user_id));
+  useCatalogChanges(balances.reload);
   const summary = useAsyncData(`${account.id}:${today}`, () => getTodaySummary(account.id));
   const book = useAsyncData(`${account.id}:${month}:${showVoided}`, () => loadBook(account.id, from, bounds.to, showVoided));
   const proposals = useAsyncData(me.user_id, () =>
@@ -179,7 +181,7 @@ function KasPage({ account, rawMonth }: { account: Account; rawMonth: string | n
   useEffect(() => {
     loadedAt.current = Date.now();
     const onVisible = () => {
-      if (document.visibilityState === "visible" && Date.now() - loadedAt.current > STALE_AFTER_MS) reloadLatest.current();
+      if (document.visibilityState === "visible" && navigator.onLine && Date.now() - loadedAt.current > STALE_AFTER_MS) reloadLatest.current();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
@@ -296,6 +298,15 @@ function KasPage({ account, rawMonth }: { account: Account; rawMonth: string | n
   const canChange = (line: LedgerLine) => (line.source === "entry" ? entryRights(line.row, me, today).change : line.source === "outbox");
 
   const bookResult = book.data;
+  const filterFields = {
+    filters: effectiveFilters,
+    onChange: (patch: Partial<LedgerFilters>) => setFilters({ ...effectiveFilters, ...patch }),
+    showVoided,
+    onShowVoided: setShowVoided,
+    categories,
+    rincian,
+    activeCount: activeFilterCount(effectiveFilters, showVoided),
+  };
 
   // Staff see only the current balance of their kas, never period totals.
   const monthFigures = me.role === "manager" && entries && (
@@ -379,24 +390,24 @@ function KasPage({ account, rawMonth }: { account: Account; rawMonth: string | n
           Catatan {formatMonthYear(month)}
         </h2>
         {me.role === "staff" && (
-          <p className="text-base text-ink-soft">
-            Anda bisa melihat catatan 7 hari terakhir, mulai {formatDate(me.window_start)}.
-          </p>
+          <p className="text-base text-ink-soft">Menampilkan 7 hari terakhir, sejak {formatDate(me.window_start)}.</p>
         )}
         {!phone && monthFigures}
 
-        <LedgerFiltersPanel
-          filters={effectiveFilters}
-          onChange={(patch) => setFilters({ ...effectiveFilters, ...patch })}
-          showVoided={showVoided}
-          onShowVoided={setShowVoided}
-          categories={categories}
-          rincian={rincian}
-          activeCount={activeFilterCount(effectiveFilters, showVoided)}
-          sort={sort}
-          onSortChange={setSort}
-          search={<SearchField value={filters.search} onChange={(search) => setFilters({ ...effectiveFilters, search })} />}
-        />
+        {phone && (
+          <PhoneLedgerFilters
+            {...filterFields}
+            sort={sort}
+            onSortChange={setSort}
+            search={
+              <SearchField
+                className="min-w-0 flex-1 basis-36 sm:flex-none"
+                value={filters.search}
+                onChange={(search) => setFilters({ ...effectiveFilters, search })}
+              />
+            }
+          />
+        )}
 
         {bookResult && !bookResult.ok && (
           <Banner tone="danger" title="Catatan belum bisa dimuat" action={{ label: "Coba lagi", onClick: book.reload }}>
@@ -420,6 +431,7 @@ function KasPage({ account, rawMonth }: { account: Account; rawMonth: string | n
           }
           canChange={canChange}
           onOpen={openLine}
+          toolbar={phone ? undefined : <DesktopLedgerFilters {...filterFields} />}
         />
         {phone && monthFigures}
       </section>

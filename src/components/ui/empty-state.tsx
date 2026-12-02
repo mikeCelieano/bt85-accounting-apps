@@ -12,11 +12,11 @@ export type EmptyStateProps = {
 
 export function EmptyState({ icon: Icon, title, description, action, className }: EmptyStateProps) {
   return (
-    <div className={cn("flex flex-col items-center gap-2 rounded-card border border-line bg-surface px-[16px] py-8 text-center", className)}>
-      {Icon && <Icon aria-hidden className="size-7 text-ink-soft" />}
-      <h2 className="text-lg font-bold text-ink">{title}</h2>
+    <div className={cn("flex flex-col items-center gap-2 rounded-card border border-line bg-surface px-[16px] py-6 text-center", className)}>
+      {Icon && <Icon aria-hidden className="size-6 text-ink-soft" />}
+      <h2 className="text-lg font-bold leading-snug text-ink">{title}</h2>
       {description && <p className="max-w-prose text-base text-ink-soft">{description}</p>}
-      {action && <div className="mt-2">{action}</div>}
+      {action && <div className="mt-1">{action}</div>}
     </div>
   );
 }

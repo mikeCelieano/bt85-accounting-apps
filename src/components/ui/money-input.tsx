@@ -11,7 +11,7 @@ import {
 } from "react";
 import { MAX_AMOUNT, MAX_AMOUNT_DIGITS, formatIDR, formatIDRInput, parseIDRInput, terbilang } from "@/lib/format";
 import { cn } from "./cn";
-import { Field, describedBy, fieldIds } from "./field";
+import { Field, controlClasses, describedBy, fieldIds } from "./field";
 
 export type MoneyInputProps = {
   label: string;
@@ -114,16 +114,8 @@ export function MoneyInput({
 
   return (
     <Field ids={ids} label={label} hint={hint} error={error} optional={optional}>
-      <div
-        data-invalid={error ? "" : undefined}
-        className={cn(
-          "flex min-h-target items-center gap-2 rounded-control border border-edge bg-surface px-[12px]",
-          "focus-within:border-primary focus-within:outline-2 focus-within:outline-focus focus-within:outline-offset-0",
-          "data-invalid:border-bahaya data-invalid:shadow-[0_0_0_1px_var(--color-bahaya)]",
-          disabled && "border-line bg-sunken",
-        )}
-      >
-        <span aria-hidden className="text-base font-bold text-ink-soft">
+      <div className="relative">
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 left-[12px] flex items-center text-base font-bold text-ink-soft">
           IDR
         </span>
         <input
@@ -144,9 +136,9 @@ export function MoneyInput({
           onBlur={onBlur}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy(ids, { hint: Boolean(hint), error: Boolean(error) }, showWords ? wordsId : undefined)}
-          className="min-w-0 flex-1 bg-transparent py-2 text-right text-xl font-bold tabular-nums outline-none disabled:cursor-not-allowed disabled:text-placeholder"
+          className={cn(controlClasses, "pl-[3.5rem] pr-[2.75rem] text-right text-xl font-bold tabular-nums")}
         />
-        <span aria-hidden className="text-base font-bold text-ink-soft">
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 right-[12px] flex items-center text-base font-bold text-ink-soft">
           .00
         </span>
       </div>

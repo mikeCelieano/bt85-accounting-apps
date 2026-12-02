@@ -17,6 +17,9 @@ export type OutboxSummary = {
   counter_account: string | null;
   /** The employee of a per-employee outflow; missing in items queued by an older version. */
   employee?: string | null;
+  /** The Nama barang of a Pembelian outflow and its code; missing in items queued by an older version. */
+  item?: string | null;
+  item_code?: "OTHERS" | null;
 };
 
 export type OutboxItem = {

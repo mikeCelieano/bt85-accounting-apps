@@ -4,6 +4,9 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useId } from "react";
 import { Button, cn, Select } from "@/components/ui";
 
+const STEP_BUTTON =
+  "inline-flex min-h-target shrink-0 items-center justify-center gap-2 rounded-control border border-edge bg-surface px-[12px] font-bold text-ink hover:bg-sunken aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:bg-sunken aria-disabled:text-placeholder";
+
 export function YearNavigator({
   value,
   min,
@@ -25,40 +28,43 @@ export function YearNavigator({
   const atMax = value >= max;
   const listId = useId();
 
+  // One row when the year list fits between both buttons; otherwise the list takes its own row above them.
   if (compact) {
     return (
-      <fieldset className={cn("min-w-0", className)}>
+      <fieldset className={cn("w-full min-w-0", className)}>
         <legend className="sr-only">Pilih tahun</legend>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-disabled={atMin || undefined}
-            aria-label={`Tahun sebelumnya, ${value - 1}`}
-            onClick={() => !atMin && onChange(value - 1)}
-            className="inline-flex min-h-target shrink-0 items-center justify-center gap-2 rounded-control border border-edge bg-surface px-[12px] font-bold text-ink hover:bg-sunken aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:bg-sunken aria-disabled:text-placeholder"
-          >
-            <ChevronLeft aria-hidden className="size-5 shrink-0" />
-            <span className="tabular-nums">{value - 1}</span>
-          </button>
-          <div className="min-w-[6.5rem] flex-1 [&_label]:sr-only">
-            <Select label="Tahun" id={listId} value={value} onChange={(event) => onChange(Number(event.currentTarget.value))} className="font-bold">
-              {years.map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </Select>
+        <div className="@container">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-disabled={atMin || undefined}
+              aria-label={`Tahun sebelumnya, ${value - 1}`}
+              onClick={() => !atMin && onChange(value - 1)}
+              className={cn(STEP_BUTTON, "@max-[19.5rem]:flex-1")}
+            >
+              <ChevronLeft aria-hidden className="size-5 shrink-0" />
+              <span className="tabular-nums">{value - 1}</span>
+            </button>
+            <div className="order-first basis-full @min-[19.5rem]:order-none @min-[19.5rem]:min-w-0 @min-[19.5rem]:flex-1 @min-[19.5rem]:basis-0 [&_label]:sr-only">
+              <Select label="Tahun" id={listId} value={value} onChange={(event) => onChange(Number(event.currentTarget.value))} className="font-bold">
+                {years.map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <button
+              type="button"
+              aria-disabled={atMax || undefined}
+              aria-label={`Tahun berikutnya, ${value + 1}`}
+              onClick={() => !atMax && onChange(value + 1)}
+              className={cn(STEP_BUTTON, "@max-[19.5rem]:flex-1")}
+            >
+              <span className="tabular-nums">{value + 1}</span>
+              <ChevronRight aria-hidden className="size-5 shrink-0" />
+            </button>
           </div>
-          <button
-            type="button"
-            aria-disabled={atMax || undefined}
-            aria-label={`Tahun berikutnya, ${value + 1}`}
-            onClick={() => !atMax && onChange(value + 1)}
-            className="inline-flex min-h-target shrink-0 items-center justify-center gap-2 rounded-control border border-edge bg-surface px-[12px] font-bold text-ink hover:bg-sunken aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:bg-sunken aria-disabled:text-placeholder"
-          >
-            <span className="tabular-nums">{value + 1}</span>
-            <ChevronRight aria-hidden className="size-5 shrink-0" />
-          </button>
         </div>
       </fieldset>
     );

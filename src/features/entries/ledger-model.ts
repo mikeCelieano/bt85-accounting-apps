@@ -27,6 +27,8 @@ type Common = {
   signed: number;
   isInOut: boolean;
   isInOutTotal: boolean;
+  /** The item of a Pembelian outflow; null for Lainnya, which the line leaves out. */
+  itemName: string | null;
   /** The employee an outflow was for. */
   employee: string | null;
 };
@@ -72,6 +74,7 @@ export function entryLine(row: CashBookEntry): EntryLine {
     signed,
     isInOut: row.is_in_out,
     isInOutTotal: row.is_in_out_total,
+    itemName: row.item_code === "OTHERS" ? null : row.item_name,
     employee: row.employee_name,
     row,
     sortAt: row.sort_at,
@@ -103,6 +106,7 @@ export function proposalLine(request: ChangeRequestListRow): ProposalLine {
     signed: request.entry_kind === "inflow" ? amount : -amount,
     isInOut: request.entry_is_in_out ?? false,
     isInOutTotal: false,
+    itemName: request.entry_item_code === "OTHERS" ? null : request.entry_item_name,
     employee: request.entry_employee_name,
     request,
   };
@@ -130,6 +134,7 @@ export function outboxLine(item: OutboxItem, recordedBy: string): OutboxLine {
     signed: item.kind === "inflow" ? payload.amount : -payload.amount,
     isInOut: "is_in_out" in payload && Boolean(payload.is_in_out),
     isInOutTotal: false,
+    itemName: summary.item_code === "OTHERS" ? null : (summary.item ?? null),
     employee: summary.employee ?? null,
     item,
     failure: item.status === "failed" ? item.error : null,
@@ -140,8 +145,9 @@ export function outboxLine(item: OutboxItem, recordedBy: string): OutboxLine {
 export function placeText(line: LedgerLine): string {
   if (line.kind === "transfer") return `${line.movement === "transfer_in" ? "Dari" : "Ke"} ${line.otherKas ?? "kas lain"}`;
   const place = [line.category, line.detail].filter(Boolean).join(" / ");
+  const names = [line.itemName, line.employee].filter(Boolean).join(" · ");
   // The no-break space keeps the dot with the name when the line wraps.
-  return line.employee ? `${place} · ${line.employee}` : place;
+  return names ? `${place} · ${names}` : place;
 }
 
 export type KindFilter = "all" | EntryKind;
@@ -161,7 +167,7 @@ export function matchesFilters(line: LedgerLine, filters: LedgerFilters): boolea
   if (filters.subcategoryId && line.subcategoryId !== filters.subcategoryId) return false;
   const term = fold(filters.search.trim());
   if (term === "") return true;
-  const haystack = [line.category, line.detail, line.employee, line.otherKas, line.note, line.recordedBy].filter(Boolean).join(" ");
+  const haystack = [line.category, line.detail, line.itemName, line.employee, line.otherKas, line.note, line.recordedBy].filter(Boolean).join(" ");
   return fold(haystack).includes(term);
 }
 

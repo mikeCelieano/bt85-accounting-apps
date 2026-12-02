@@ -91,7 +91,7 @@ const STEPS: Record<KnownPlatform, Step[]> = {
 
 function Steps({ steps }: { steps: Step[] }) {
   return (
-    <ol className="flex flex-col gap-5">
+    <ol className="flex flex-col gap-4">
       {steps.map((step, index) => (
         <li key={index} className="flex items-start gap-3">
           <span
@@ -127,7 +127,7 @@ function PlatformSection({ platform, level, current }: { platform: KnownPlatform
   };
 
   return (
-    <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-[20px]">
+    <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-[16px] sm:p-[20px]">
       <Heading className="text-lg font-bold text-ink">{TITLES[platform]}</Heading>
       {platform === "ios" && current && !inSafari && (
         <Banner tone="warning">Anda tidak memakai Safari. Salin alamat BT85 ini, lalu buka di Safari.</Banner>
@@ -158,7 +158,7 @@ export function InstallGuide() {
 
   if (standalone || installed) {
     return (
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-4">
         <Banner tone="success">Aplikasi sudah terpasang di perangkat ini.</Banner>
         {note}
       </div>
@@ -169,9 +169,9 @@ export function InstallGuide() {
   const others = PLATFORMS.filter((item) => item !== platform);
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       {!known && canPrompt && (
-        <section className="flex flex-col gap-4 rounded-card border border-line bg-surface p-[20px]">
+        <section className="flex flex-col gap-3 rounded-card border border-line bg-surface p-[16px] sm:p-[20px]">
           <h2 className="text-lg font-bold text-ink">Pasang di perangkat ini</h2>
           <Button
             size="lg"

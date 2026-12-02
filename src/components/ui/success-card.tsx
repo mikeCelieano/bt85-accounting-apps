@@ -25,9 +25,9 @@ export function SuccessCard({ title = "Tersimpan", summary, action, children }: 
       ref={ref}
       role="status"
       tabIndex={-1}
-      className="flex flex-col items-center gap-3 rounded-card border border-masuk-edge bg-masuk-soft p-[20px] text-center"
+      className="flex flex-col items-center gap-2 rounded-card border border-masuk-edge bg-masuk-soft p-[16px] text-center"
     >
-      <CircleCheck aria-hidden className="size-10 text-masuk" />
+      <CircleCheck aria-hidden className="size-8 text-masuk" />
       <h2 className="text-xl font-bold text-masuk">{title}</h2>
       <div className="text-base text-ink">{summary}</div>
       {action && (

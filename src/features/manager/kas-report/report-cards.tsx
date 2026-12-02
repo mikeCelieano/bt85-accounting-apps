@@ -67,14 +67,16 @@ function PeriodRow({ kind, line, columns, headline }: { kind: ReportKind; line: 
             <ChevronDown aria-hidden className={cn("size-5 transition-transform", open && "rotate-180")} />
           </span>
         </span>
-        <span className="grid grid-cols-2 gap-x-3">
-          {headline.map((column) => (
-            <span key={column.id} className="flex min-w-0 flex-col leading-snug">
-              <span className="text-ink-soft">{column.header}</span>
-              <span className="font-bold tabular-nums">{figureText(column, line.figures)}</span>
-            </span>
-          ))}
-        </span>
+        {headline.length > 0 && (
+          <span className="grid grid-cols-2 gap-x-3">
+            {headline.map((column) => (
+              <span key={column.id} className="flex min-w-0 flex-col leading-snug">
+                <span className="text-ink-soft">{column.header}</span>
+                <span className="font-bold tabular-nums">{figureText(column, line.figures)}</span>
+              </span>
+            ))}
+          </span>
+        )}
       </button>
       <dl id={panelId} hidden={!open} className="divide-y divide-line border-t border-line bg-sunken/50 px-3">
         {columns.map((column) => (
@@ -94,6 +96,9 @@ export function ReportCards({ caption, kind, columns, periods, total, summaryTit
   const summary = pick(amounts, SUMMARY_IDS.filter((id) => amounts.some((column) => column.id === id)), 5);
   const headline = pick(amounts, HEADLINE_IDS, 2);
   const groups = groupPeriods(kind, periods);
+  // A period that equals the summary right above it (the only active month or year) needs no figures of its own.
+  const repeatsSummary = (line: ReportLine) =>
+    total !== undefined && headline.every((column) => summary.includes(column) && figureText(column, line.figures) === figureText(column, total.figures));
 
   return (
     <div className="flex flex-col gap-3">
@@ -117,10 +122,57 @@ export function ReportCards({ caption, kind, columns, periods, total, summaryTit
               {group.text}
             </li>
           ) : (
-            <PeriodRow key={group.key} kind={kind} line={group.line} columns={amounts} headline={headline} />
+            <PeriodRow key={group.key} kind={kind} line={group.line} columns={amounts} headline={repeatsSummary(group.line) ? [] : headline} />
           ),
         )}
       </ul>
+    </div>
+  );
+}
+
+/** The daily report on a phone: the date with its closing saldo, then the other figures two to a row with the label above. */
+export function DayCards({ caption, columns, periods, total }: Pick<Props, "caption" | "columns" | "periods" | "total">) {
+  const closing = columns.find((column) => column.id === "closing");
+  const figures = columns.slice(1).filter((column) => column !== closing);
+
+  return (
+    <div className="flex flex-col gap-3">
+      <ul aria-label={caption} className="flex flex-col divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
+        {periods.map((line) => (
+          <li key={line.id} className="px-3 py-2">
+            <div className="flex items-start justify-between gap-x-3">
+              <span className="min-w-0 font-bold text-ink">{line.label}</span>
+              {closing && (
+                <span className="flex shrink-0 flex-col items-end leading-snug">
+                  <span className="text-ink-soft">{closing.header}</span>
+                  <span className="font-bold tabular-nums">{figureText(closing, line.figures)}</span>
+                </span>
+              )}
+            </div>
+            <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1">
+              {figures.map((column) => (
+                <div key={column.id} className="flex min-w-0 flex-col leading-snug">
+                  <dt className="text-ink-soft">{column.header}</dt>
+                  <dd className="font-bold tabular-nums">{figureText(column, line.figures)}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      {total && (
+        <section aria-label="Total" className="rounded-card border border-line bg-sunken/50 px-3 py-2">
+          <h2 className="text-lg font-bold text-ink">Total</h2>
+          <dl className="divide-y divide-line">
+            {columns.slice(1).map((column) => (
+              <div key={column.id} className="flex items-baseline justify-between gap-x-3 py-1.5">
+                <dt className="text-ink-soft">{column.header}</dt>
+                <dd className="font-bold tabular-nums">{figureText(column, total.figures)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
     </div>
   );
 }

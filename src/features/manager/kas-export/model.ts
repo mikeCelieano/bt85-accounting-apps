@@ -1,7 +1,7 @@
 import type { CashBook, CashBookRow } from "@/lib/api";
 import { formatDate, formatIDR } from "@/lib/format";
 
-export const LEDGER_HEADERS = ["Tipe", "Tanggal", "Kategori", "Rincian/Sales", "Deskripsi", "Dicatat oleh", "Masuk", "Keluar", "Saldo"] as const;
+export const LEDGER_HEADERS = ["Tipe", "Tanggal", "Kategori", "Rincian/Sales", "Nama barang", "Deskripsi", "Dicatat oleh", "Masuk", "Keluar", "Saldo"] as const;
 
 export type LedgerInput = { book: CashBook; generatedAt: Date; author: string };
 
@@ -12,6 +12,7 @@ export type LedgerLine = {
   date: string;
   category: string;
   detail: string;
+  item: string;
   description: string;
   by: string;
   inflow: number | null;
@@ -35,6 +36,7 @@ function entryLine(row: CashBookRow): LedgerLine {
     date: row.entry_date,
     category: transfer ? "Transfer" : (row.category_name ?? ""),
     detail: transfer ? `${row.movement === "transfer_out" ? "ke" : "dari"} ${other}` : (row.sales_by ?? row.subcategory_name ?? ""),
+    item: transfer ? "" : (row.item_name ?? ""),
     description: row.note ?? "",
     by: row.created_by_name ?? "Sistem",
     inflow: row.inflow,
@@ -49,6 +51,7 @@ const summary = (type: string, date: string, values: Partial<Pick<LedgerLine, "i
   date,
   category: "",
   detail: "",
+  item: "",
   description: "",
   by: "",
   inflow: values.inflow ?? null,

@@ -29,7 +29,7 @@ const SIZE: Record<DialogSize, string> = {
 
 const FIELDS = "input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])";
 const WRAPPER = "flex h-full max-h-[inherit] min-h-0 flex-col";
-const GUTTER_X = "pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] sm:px-[20px]";
+const GUTTER_X = "pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))] sm:px-[24px]";
 
 export function Dialog({ open, title, onClose, children, footer, size = "md", closeLabel = "Tutup", onSubmit }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -93,11 +93,11 @@ export function Dialog({ open, title, onClose, children, footer, size = "md", cl
 
   const content = (
     <>
-      <header className={cn("flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-b border-line pb-2 pt-[max(8px,env(safe-area-inset-top))]", GUTTER_X)}>
-        <h2 id={titleId} ref={titleRef} tabIndex={-1} className="min-w-0 flex-1 basis-48 py-2 text-xl font-bold outline-none [overflow-wrap:break-word]">
+      <header className={cn("flex flex-wrap items-start justify-between gap-x-3 gap-y-1 border-b border-line pb-1 pt-[max(6px,env(safe-area-inset-top))]", GUTTER_X)}>
+        <h2 id={titleId} ref={titleRef} tabIndex={-1} className="min-w-0 flex-1 basis-48 py-2 text-xl leading-tight font-bold outline-none [overflow-wrap:break-word]">
           {title}
         </h2>
-        <Button variant="ghost" icon={X} onClick={() => onClose()} className="ml-auto shrink-0">
+        <Button variant="ghost" size="sm" icon={X} onClick={() => onClose()} className="ml-auto shrink-0">
           {closeLabel}
         </Button>
       </header>
@@ -106,12 +106,12 @@ export function Dialog({ open, title, onClose, children, footer, size = "md", cl
         tabIndex={scrolls ? 0 : undefined}
         role={scrolls ? "region" : undefined}
         aria-labelledby={scrolls ? titleId : undefined}
-        className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 focus-visible:outline-offset-[-3px]", GUTTER_X)}
+        className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain py-3 focus-visible:outline-offset-[-3px] sm:py-4", GUTTER_X)}
       >
         {children}
       </div>
       {footer && (
-        <footer className={cn("flex flex-col-reverse gap-2 border-t border-line pb-[max(12px,env(safe-area-inset-bottom))] pt-3 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto", GUTTER_X)}>
+        <footer className={cn("flex flex-col-reverse gap-2 border-t border-line pb-[max(12px,env(safe-area-inset-bottom))] pt-2.5 sm:flex-row sm:justify-end [&>*]:min-h-target [&>*]:w-full sm:[&>*]:w-auto", GUTTER_X)}>
           {footer}
         </footer>
       )}

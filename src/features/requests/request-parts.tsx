@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
-import { Badge, ToneTag, type BadgeTone } from "@/components/ui";
+import { ArrowRight } from "lucide-react";
+import { useId, useMemo, type ReactNode } from "react";
+import { Badge, cn, ToneTag, type BadgeTone } from "@/components/ui";
 import {
   getReferenceData,
   listAccountsAdmin,
@@ -18,6 +19,7 @@ import {
   type RequestStatus,
 } from "@/lib/api";
 import { formatDate, formatDateTime, formatIDR } from "@/lib/format";
+import { Fact, FactList } from "@/features/entries/facts";
 import { KIND_LABEL, KIND_TONE } from "@/features/entries/labels";
 import { useApi } from "@/features/manager/use-api";
 
@@ -34,9 +36,13 @@ export type Names = {
   category: (id: string) => string;
   subcategory: (id: string) => string;
   employee: (id: string) => string;
+  item: (id: string) => string;
+  /** Whether the rincian belongs to Pembelian, the only category whose entries carry a nama barang. */
+  purchase: (subcategoryId: string) => boolean;
 };
 
 const UNKNOWN = "(sudah tidak dipakai)";
+const DEFAULT_ITEM = "Lainnya";
 
 /** Names for the ids inside a proposed change. Managers see every item, staff only the active ones. */
 type AdminNames = { accounts: AdminAccount[]; categories: AdminCategory[]; employees: AdminEmployee[] };
@@ -58,19 +64,29 @@ export function useNames(manager: boolean): Names {
     const categories = new Map<string, string>();
     const subcategories = new Map<string, string>();
     const employees = new Map<string, string>();
+    const items = new Map<string, string>();
+    const purchase = new Set<string>();
     if (manager && admin.data) {
       for (const account of admin.data.accounts) accounts.set(account.id, account.name);
       for (const employee of admin.data.employees) employees.set(employee.id, employee.name);
       for (const category of admin.data.categories) {
         categories.set(category.id, category.name);
-        for (const sub of category.subcategories) subcategories.set(sub.id, sub.name);
+        for (const sub of category.subcategories) {
+          subcategories.set(sub.id, sub.name);
+          if (category.code === "PURCHASE") purchase.add(sub.id);
+          for (const item of sub.items) items.set(item.id, item.name);
+        }
       }
     } else if (!manager && reference.data) {
       for (const account of reference.data.accounts) accounts.set(account.id, account.name);
       for (const employee of reference.data.employees ?? []) employees.set(employee.id, employee.name);
       for (const category of reference.data.categories) {
         categories.set(category.id, category.name);
-        for (const sub of category.subcategories) subcategories.set(sub.id, sub.name);
+        for (const sub of category.subcategories) {
+          subcategories.set(sub.id, sub.name);
+          if (category.code === "PURCHASE") purchase.add(sub.id);
+          for (const item of sub.items ?? []) items.set(item.id, item.name);
+        }
       }
     }
     return {
@@ -78,6 +94,8 @@ export function useNames(manager: boolean): Names {
       category: (id) => categories.get(id) ?? UNKNOWN,
       subcategory: (id) => subcategories.get(id) ?? UNKNOWN,
       employee: (id) => employees.get(id) ?? UNKNOWN,
+      item: (id) => items.get(id) ?? UNKNOWN,
+      purchase: (subcategoryId) => purchase.has(subcategoryId),
     };
   }, [manager, admin.data, reference.data]);
 }
@@ -167,6 +185,17 @@ function fieldsFor(request: ChangeRequestListRow, names: Names): Field[] {
         after: has("employee_id") ? (changes.employee_id ? names.employee(changes.employee_id) : "-") : (request.entry_employee_name ?? "-"),
       });
     }
+    const moved = has("subcategory_id") && changes.subcategory_id !== request.entry_subcategory_id;
+    const toPurchase = moved && names.purchase(changes.subcategory_id ?? "");
+    if (request.entry_item_name || (has("item_id") && changes.item_id) || toPurchase) {
+      const kept = request.entry_item_name ?? "-";
+      fields.push({
+        key: "item",
+        label: "Nama barang",
+        before: kept,
+        after: has("item_id") ? (changes.item_id ? names.item(changes.item_id) : DEFAULT_ITEM) : moved ? (toPurchase ? DEFAULT_ITEM : "-") : kept,
+      });
+    }
     fields.push({
       key: "in-out",
       label: "Transaksi In-Out",
@@ -200,6 +229,23 @@ const TITLES: Record<"manager" | "staff", Record<ChangeRequestListRow["request_t
 
 export const requestTitle = (request: ChangeRequestListRow, audience: "manager" | "staff") => TITLES[audience][request.request_type];
 
+/** The card around one request: the status badge sits beside the title when it fits and drops under it when it does not. */
+export function RequestCard({ request, audience, children }: { request: ChangeRequestListRow; audience: "manager" | "staff"; children: ReactNode }) {
+  const headingId = useId();
+  const chip = STATUS_CHIP[request.status];
+  return (
+    <section aria-labelledby={headingId} className="rounded-card border border-line bg-surface p-[16px]">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <h2 id={headingId} className="min-w-0 text-lg font-bold text-ink [text-wrap:balance]">
+          {requestTitle(request, audience)}
+        </h2>
+        <Badge tone={chip.tone}>{chip.label}</Badge>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 const REQUESTED: Record<ChangeRequestListRow["request_type"], string> = {
   create: "Diajukan",
   edit: "Minta diubah",
@@ -219,19 +265,6 @@ export function RequestMeta({ request }: { request: ChangeRequestListRow }): Rea
   );
 }
 
-function Facts({ items }: { items: { label: string; value: ReactNode }[] }) {
-  return (
-    <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
-      {items.map((item) => (
-        <div key={item.label} className="min-w-0">
-          <dt className="text-base text-ink-soft">{item.label}</dt>
-          <dd className="text-base font-bold text-ink [overflow-wrap:anywhere]">{item.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 /** The proposed entry of a `create` request; the view fills the `entry_*` columns from the proposal. */
 export function CreateDetails({ request }: { request: ChangeRequestListRow }) {
   const kind = request.entry_kind;
@@ -247,13 +280,22 @@ export function CreateDetails({ request }: { request: ChangeRequestListRow }) {
       { label: "Kategori", value: request.entry_category_name ?? "-" },
       { label: "Rincian", value: request.entry_subcategory_name ?? "-" },
     );
+    if (request.entry_item_name) items.push({ label: "Nama barang", value: request.entry_item_name });
     if (request.entry_employee_name) items.push({ label: "Untuk karyawan", value: request.entry_employee_name });
   }
   items.push({ label: "Nominal", value: <span className="tabular-nums">{request.entry_amount === null ? "-" : formatIDR(request.entry_amount)}</span> });
   items.push({ label: "Deskripsi", value: note(request.entry_note) });
   if (kind === "outflow") items.push({ label: "Transaksi In-Out", value: request.entry_is_in_out ? "Ya" : "Tidak" });
   items.push({ label: "Pengaju", value: request.requested_by_name });
-  return <Facts items={items} />;
+  return (
+    <FactList>
+      {items.map((item) => (
+        <Fact key={item.label} label={item.label}>
+          {item.value}
+        </Fact>
+      ))}
+    </FactList>
+  );
 }
 
 export function Decision({ request }: { request: ChangeRequestListRow }) {
@@ -273,32 +315,60 @@ export function Decision({ request }: { request: ChangeRequestListRow }) {
   );
 }
 
-/** Before and after for a pending request; for a cancellation, the entry that would be cancelled. */
+/** Before and after for a pending request, changed fields first; for a cancellation, the entry that would be cancelled. */
 export function BeforeAfter({ request, names }: { request: ChangeRequestListRow; names: Names }) {
   const fields = fieldsFor(request, names);
   const voiding = request.request_type === "void";
+  const isChanged = (field: Field) => !voiding && field.before !== field.after;
+  const ordered = voiding ? fields : [...fields.filter(isChanged), ...fields.filter((field) => !isChanged(field))];
   return (
     <div className="flex flex-col gap-2">
       {voiding && <p className="rounded-control bg-peringatan-soft px-[12px] py-2 text-base font-bold text-peringatan">Catatan akan dihapus</p>}
       <dl className="flex flex-col">
-        {fields.map((field) => {
-          const changed = !voiding && field.before !== field.after;
+        {ordered.map((field) => {
+          const changed = isChanged(field);
           return (
-            <div key={field.key} className="border-b border-line py-2 last:border-b-0 sm:grid sm:grid-cols-[10rem_1fr_1fr] sm:items-baseline sm:gap-x-4">
-              <dt className="flex flex-wrap items-center gap-2 text-base font-bold text-ink">
+            <div
+              key={field.key}
+              className={cn(
+                "grid grid-cols-[7rem_1fr] gap-x-3 py-2 sm:grid-cols-[10rem_1fr_1fr] sm:items-baseline sm:gap-x-4",
+                changed ? "-mx-3 my-0.5 rounded-control bg-peringatan-soft px-3" : "border-b border-line last:border-b-0",
+              )}
+            >
+              <dt className={cn("flex flex-wrap items-center gap-2 text-base", changed ? "col-span-2 font-bold text-ink sm:col-span-1" : "text-ink-soft sm:font-bold sm:text-ink")}>
                 {field.label}
                 {changed && <Badge tone="warning">Berubah</Badge>}
               </dt>
-              <dd className="mt-1 grid gap-1 text-base text-ink sm:contents">
-                <p className="[overflow-wrap:anywhere]">
-                  <span className="text-ink-soft">{voiding ? "Isi: " : "Sebelum: "}</span>
-                  {field.before}
-                </p>
-                {!voiding && (
+              <dd className={cn("text-base text-ink sm:contents", changed && "col-span-2 mt-1")}>
+                {voiding ? (
                   <p className="[overflow-wrap:anywhere]">
-                    <span className="text-ink-soft">Sesudah: </span>
-                    <span className={changed ? "font-bold" : undefined}>{field.after}</span>
+                    <span className="text-ink-soft">Isi: </span>
+                    {field.before}
                   </p>
+                ) : (
+                  <>
+                    <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 sm:hidden", !changed && "font-bold")}>
+                      {changed ? (
+                        <>
+                          <span className="sr-only">Sebelum: </span>
+                          <span className="text-ink-soft [overflow-wrap:anywhere]">{field.before}</span>
+                          <ArrowRight aria-hidden className="size-4 shrink-0" />
+                          <span className="sr-only">Sesudah: </span>
+                          <span className="font-bold [overflow-wrap:anywhere]">{field.after}</span>
+                        </>
+                      ) : (
+                        <span className="[overflow-wrap:anywhere]">{field.before}</span>
+                      )}
+                    </p>
+                    <p className="[overflow-wrap:anywhere] max-sm:hidden">
+                      <span className="text-ink-soft">Sebelum: </span>
+                      {field.before}
+                    </p>
+                    <p className="[overflow-wrap:anywhere] max-sm:hidden">
+                      <span className="text-ink-soft">Sesudah: </span>
+                      <span className={changed ? "font-bold" : undefined}>{field.after}</span>
+                    </p>
+                  </>
                 )}
               </dd>
             </div>
@@ -317,6 +387,7 @@ function proposedLines(changes: ProposedChanges, names: Names): { label: string;
   if (changes.destination_account_id !== undefined) lines.push({ label: "Ke kas", value: names.account(changes.destination_account_id) });
   if (changes.category_id !== undefined) lines.push({ label: "Kategori", value: names.category(changes.category_id) });
   if (changes.subcategory_id !== undefined) lines.push({ label: "Rincian", value: names.subcategory(changes.subcategory_id) });
+  if (changes.item_id !== undefined) lines.push({ label: "Nama barang", value: changes.item_id ? names.item(changes.item_id) : DEFAULT_ITEM });
   if (changes.employee_id !== undefined) lines.push({ label: "Untuk karyawan", value: changes.employee_id ? names.employee(changes.employee_id) : "-" });
   if (changes.amount !== undefined) lines.push({ label: "Jumlah", value: formatIDR(changes.amount) });
   if (changes.note !== undefined) lines.push({ label: "Catatan", value: note(changes.note) });

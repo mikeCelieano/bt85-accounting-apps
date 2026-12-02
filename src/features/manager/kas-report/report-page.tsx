@@ -2,25 +2,24 @@
 
 import { Columns3, FileSpreadsheet, FileText } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button, cn, DataTable, EmptyState, MonthNavigator, PageHeader, Select, SkeletonList, type DataColumn } from "@/components/ui";
+import { Button, DataTable, EmptyState, MonthNavigator, PageHeader, Select, SkeletonList, type DataColumn } from "@/components/ui";
 import { getKasReport, type KasReport } from "@/lib/api";
 import { usePhoneLayout } from "@/features/entries/viewport";
 import { useMe } from "@/lib/auth";
 import { addMonths, monthBounds, monthOf } from "@/lib/format";
 import { NoKasState } from "../no-kas";
-import { ErrorBanner } from "../ui";
+import { BoldFigures, ErrorBanner } from "../ui";
 import { useApi } from "../use-api";
 import { kasReportFileName, PDF_TYPE, XLSX_TYPE } from "../reports/deliver";
 import { BUSY_LABEL, useFileExport } from "../reports/use-file-export";
 import { figureText, KIND_INFO, periodFileLabel, reportColumns, reportLines, takeaway, type ExportInput, type ReportKind, type ReportLine } from "./model";
 import { useHiddenColumns } from "./column-choice";
 import { ColumnChooser } from "./column-chooser";
-import { ReportCards } from "./report-cards";
+import { DayCards, ReportCards } from "./report-cards";
 import { ReportTable } from "./report-table";
 import { YearNavigator } from "./year-navigator";
 
 const ALL_KAS = "";
-const STACKED = "flex-col! gap-0.5! px-1! py-1.5!";
 const HISTORY_YEARS = 9;
 const HISTORY_MONTHS = 119;
 
@@ -86,6 +85,7 @@ export function KasReportPage({ kind }: { kind: ReportKind }) {
   const kasName = kasId === ALL_KAS ? "Semua kas" : (me.accounts.find((account) => account.id === kasId)?.name ?? "Kas");
   const loading = !data && report.state.status === "loading";
   const exportable = data !== undefined && lines.length > 0;
+  const dayCards = !adjustable && phone && !loading && lines.length > 0;
 
   function exportAs(job: "pdf" | "excel") {
     if (!data) return;
@@ -114,26 +114,32 @@ export function KasReportPage({ kind }: { kind: ReportKind }) {
     <div className="flex flex-col gap-4">
       <PageHeader title={info.title} />
 
-      <div className={cn("flex rounded-card border border-line bg-surface", phone ? "flex-col gap-2 p-3" : "flex-wrap items-end gap-x-4 gap-y-3 p-[16px]")}>
-        <div className="w-full sm:w-auto">
-          <Select label="Kas" value={kasId} onChange={(event) => setKasId(event.currentTarget.value)}>
-            <option value={ALL_KAS}>Semua kas</option>
-            {me.accounts.map((account) => (
-              <option key={account.id} value={account.id}>
-                {account.name}
-              </option>
-            ))}
-          </Select>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-surface p-3 md:p-[16px]">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <span aria-hidden className="shrink-0 text-base font-bold text-ink">
+            Kas
+          </span>
+          <div className="min-w-0 flex-1 sm:w-56 sm:flex-none [&_label]:sr-only">
+            <Select label="Kas" value={kasId} onChange={(event) => setKasId(event.currentTarget.value)}>
+              <option value={ALL_KAS}>Semua kas</option>
+              {me.accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </Select>
+          </div>
         </div>
         {kind === "harian" && (
           <MonthNavigator compact={phone} value={month} onChange={setMonth} min={addMonths(monthOf(today), -HISTORY_MONTHS)} max={monthOf(today)} />
         )}
         {kind === "bulanan" && <YearNavigator compact={phone} value={year} min={thisYear - HISTORY_YEARS} max={thisYear} onChange={setYear} />}
-        <div className={phone ? "grid grid-cols-3 gap-2" : "flex flex-wrap gap-2 lg:ml-auto"}>
+        <div className="flex w-full flex-wrap gap-2 lg:ml-auto lg:w-auto">
           <Button
             variant="secondary"
+            size="sm"
             icon={FileText}
-            className={phone ? STACKED : undefined}
+            className="whitespace-nowrap max-lg:flex-1"
             disabled={!exportable || busy === "excel"}
             loading={busy === "pdf"}
             loadingLabel={BUSY_LABEL}
@@ -143,8 +149,9 @@ export function KasReportPage({ kind }: { kind: ReportKind }) {
           </Button>
           <Button
             variant="secondary"
+            size="sm"
             icon={FileSpreadsheet}
-            className={phone ? STACKED : undefined}
+            className="whitespace-nowrap max-lg:flex-1"
             disabled={!exportable || busy === "pdf"}
             loading={busy === "excel"}
             loadingLabel={BUSY_LABEL}
@@ -153,7 +160,7 @@ export function KasReportPage({ kind }: { kind: ReportKind }) {
             Unduh Excel
           </Button>
           {phone && adjustable && (
-            <Button variant="secondary" icon={Columns3} className={STACKED} onClick={() => setChooserOpen(true)}>
+            <Button variant="secondary" size="sm" icon={Columns3} className="whitespace-nowrap max-lg:flex-1" onClick={() => setChooserOpen(true)}>
               Atur kolom
             </Button>
           )}
@@ -165,7 +172,9 @@ export function KasReportPage({ kind }: { kind: ReportKind }) {
 
       {data && lines.length > 0 && !(phone && adjustable) && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <p className="min-w-0 flex-1 basis-80 text-lg font-bold text-ink [text-wrap:pretty]">{takeaway(kind, lines)}</p>
+          <p className="min-w-0 flex-1 basis-80 text-base text-ink-soft [text-wrap:pretty]">
+            <BoldFigures text={takeaway(kind, lines)} />
+          </p>
           {adjustable && (
             <Button variant="secondary" icon={Columns3} onClick={() => setChooserOpen(true)}>
               Atur kolom
@@ -195,7 +204,8 @@ export function KasReportPage({ kind }: { kind: ReportKind }) {
           summaryTitle={kind === "bulanan" ? `Ringkasan ${year}` : "Ringkasan semua tahun"}
         />
       )}
-      {(!adjustable || (!loading && lines.length === 0)) && (
+      {dayCards && <DayCards caption={`${info.title}, ${kasName}`} columns={allColumns} periods={periods} total={total} />}
+      {!dayCards && (!adjustable || (!loading && lines.length === 0)) && (
         <DataTable
           caption={`${info.title}, ${kasName}`}
           columns={columns}

@@ -12,6 +12,8 @@ import {
   toPayload,
   validate,
   valuesFromEntry,
+  withDefaultItem,
+  withEntryItem,
   withoutErrors,
   type DateRules,
   type FormErrors,
@@ -32,8 +34,9 @@ type Props = {
 };
 
 /** The entry form prefilled, saving over the same entry with the version that was loaded. */
-export function EditEntryDialog({ open, row, reference, today, onClose, onSaved, onReload }: Props) {
+export function EditEntryDialog({ open, row, reference: loaded, today, onClose, onSaved, onReload }: Props) {
   const me = useMe();
+  const reference = useMemo(() => withEntryItem(loaded, row), [loaded, row]);
   // A staff member's own edit must still be dated today; managers may use any past date.
   const rules = useMemo<DateRules>(() => ({ today, min: me.role === "staff" ? today : null }), [today, me.role]);
   const [values, setValues] = useState<FormValues>(() => valuesFromEntry(row));
@@ -43,7 +46,8 @@ export function EditEntryDialog({ open, row, reference, today, onClose, onSaved,
   const rootRef = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
 
-  const dirty = Object.keys(proposedChanges(row.kind, row, values)).length > 0;
+  const effective = useMemo(() => withDefaultItem(row.kind, values, reference), [row.kind, values, reference]);
+  const dirty = Object.keys(proposedChanges(row.kind, row, effective)).length > 0;
 
   const change = (patch: Partial<FormValues>) => {
     setValues((current) => ({ ...current, ...patch }));
@@ -52,7 +56,7 @@ export function EditEntryDialog({ open, row, reference, today, onClose, onSaved,
 
   const submit = async () => {
     if (busy.current) return;
-    const found = validate(row.kind, values, rules, reference);
+    const found = validate(row.kind, effective, rules, reference);
     setErrors(found);
     const invalid = firstInvalid(found);
     if (invalid) {
@@ -70,7 +74,7 @@ export function EditEntryDialog({ open, row, reference, today, onClose, onSaved,
     busy.current = true;
     setSubmitting(true);
     setError(null);
-    const result = await updateEntry(row.kind, toPayload(row.kind, values, row.id), row.version);
+    const result = await updateEntry(row.kind, toPayload(row.kind, effective, row.id), row.version);
     busy.current = false;
     setSubmitting(false);
     if (result.ok) onSaved();

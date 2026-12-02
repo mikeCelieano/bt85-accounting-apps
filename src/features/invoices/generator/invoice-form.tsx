@@ -74,30 +74,34 @@ function focusField(id: string) {
 const TEXT_ACTION =
   "inline-flex min-h-target items-center gap-1 rounded-control text-base font-bold text-primary underline-offset-2 hover:underline";
 
-/** Who the invoice comes from, on one line; the address stays one tap away. */
+/** Who the invoice comes from, on one line; the address and the link to change it are one tap away. */
 function FromLine({ company }: { company: CompanyProfile | null }) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   return (
     <div className="flex flex-col">
-      <div className="flex flex-wrap items-center gap-x-3">
-        <p className="min-w-0 text-base text-ink [overflow-wrap:anywhere]">
-          <span className="text-ink-soft">Dari:</span> <span className="font-bold">{company ? company.name : "Belum diisi"}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <p className="min-w-0 text-base text-ink-soft [overflow-wrap:anywhere]">
+          Dari: <span className="font-bold">{company ? company.name : "Belum diisi"}</span>
         </p>
-        <Link href={SETTINGS_HREF} className={TEXT_ACTION}>
-          Ubah di Pengaturan
-        </Link>
-        {company && (
+        {company ? (
           <button type="button" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen((current) => !current)} className={TEXT_ACTION}>
             {open ? "Sembunyikan alamat" : "Lihat alamat"}
             <ChevronDown aria-hidden className={`size-5 transition-transform duration-150 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
           </button>
+        ) : (
+          <Link href={SETTINGS_HREF} className={TEXT_ACTION}>
+            Ubah di Pengaturan
+          </Link>
         )}
       </div>
       {company && open && (
         <div id={detailsId} className="flex flex-col gap-0.5 rounded-control bg-sunken px-[12px] py-2 text-base text-ink [overflow-wrap:anywhere]">
           <p>{company.address}</p>
           {company.phone && <p>Telepon {company.phone}</p>}
+          <Link href={SETTINGS_HREF} className={`${TEXT_ACTION} self-start`}>
+            Ubah di Pengaturan
+          </Link>
         </div>
       )}
     </div>
@@ -259,12 +263,13 @@ export function InvoiceForm({ settings, customers, invoice, onReload, lockedReas
 
   const renderActions = (placement: "bar" | "panel") => {
     const busy = submitting !== null;
+    const size = placement === "bar" ? "touch" : "lg";
     return (
       <div className={placement === "bar" ? "flex flex-wrap gap-2 [&>*:first-child]:flex-none [&>*:last-child]:flex-1" : "flex flex-wrap gap-2 [&>*]:flex-1"}>
-        <Button type="submit" size="lg" loading={submitting === "save"} disabled={busy && submitting !== "save"}>
+        <Button type="submit" size={size} loading={submitting === "save"} disabled={busy && submitting !== "save"}>
           Simpan
         </Button>
-        <Button size="lg" variant="secondary" icon={Download} loading={submitting === "download"} loadingLabel="Menyiapkan PDF…" disabled={busy && submitting !== "download"} onClick={() => void submit("download")}>
+        <Button size={size} variant="secondary" icon={Download} loading={submitting === "download"} loadingLabel="Menyiapkan PDF…" disabled={busy && submitting !== "download"} onClick={() => void submit("download")}>
           Simpan &amp; Unduh
         </Button>
         {placement === "panel" &&
@@ -370,15 +375,16 @@ export function InvoiceForm({ settings, customers, invoice, onReload, lockedReas
                   onChange={(id) => set("customerId", id)}
                   error={errors.customer}
                   belowField={
-                    <Button variant="secondary" icon={UserPlus} onClick={() => setAddingCustomer(true)} className="self-start">
+                    <Button variant="secondary" size="sm" icon={UserPlus} onClick={() => setAddingCustomer(true)} className="self-start">
                       Tambah customer baru
                     </Button>
                   }
                 />
                 <div className="grid grid-cols-2 items-start gap-2 sm:gap-4">
-                  <DateField compact id={FIELD_ID.invoiceDate} label="Tanggal invoice" value={form.invoiceDate} onChange={(value) => set("invoiceDate", value)} today={me.today} error={errors.invoiceDate} />
+                  <DateField compact hideLongDateOnPhone id={FIELD_ID.invoiceDate} label="Tanggal invoice" value={form.invoiceDate} onChange={(value) => set("invoiceDate", value)} today={me.today} error={errors.invoiceDate} />
                   <DateField
                     compact
+                    hideLongDateOnPhone
                     id={FIELD_ID.dueDate}
                     label="Jatuh tempo"
                     value={form.dueDate}
@@ -392,7 +398,7 @@ export function InvoiceForm({ settings, customers, invoice, onReload, lockedReas
                 </div>
                 <div role="group" aria-label="Pilih jatuh tempo dari tanggal invoice" className="flex flex-wrap gap-2">
                   {DUE_DAY_CHOICES.map((days) => (
-                    <Button key={days} variant="secondary" disabled={!isIsoDate(form.invoiceDate)} onClick={() => set("dueDate", addDaysISO(form.invoiceDate, days))}>
+                    <Button key={days} variant="secondary" size="sm" disabled={!isIsoDate(form.invoiceDate)} onClick={() => set("dueDate", addDaysISO(form.invoiceDate, days))}>
                       +{days} hari
                     </Button>
                   ))}
@@ -400,7 +406,7 @@ export function InvoiceForm({ settings, customers, invoice, onReload, lockedReas
               </div>
             </FormCard>
 
-            <FormCard title="Barang" description="Ketik jumlah dalam rupiah, tanpa sen.">
+            <FormCard title="Barang">
               <ItemsEditor
                 items={form.items}
                 errors={errors.items}
@@ -513,17 +519,17 @@ export function InvoiceForm({ settings, customers, invoice, onReload, lockedReas
             </FormCard>
           </aside>
 
-          <div className="sticky bottom-0 z-20 -mx-1 border-t-2 border-line bg-surface px-1 pb-[max(8px,env(safe-area-inset-bottom))] pt-1 lg:hidden">
+          <div className="sticky bottom-0 z-20 -mx-1 border-t-2 border-line bg-surface px-1 pb-[max(4px,env(safe-area-inset-bottom))] pt-1 lg:hidden">
             <div className="flex flex-wrap items-center justify-between gap-x-2">
               <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 <span className="text-base font-bold text-ink">Grand total</span>
                 <span className="text-xl font-bold tabular-nums text-ink">{formatIDR(totals.grand_total)}</span>
               </p>
-              <Button variant="ghost" icon={ChevronUp} aria-haspopup="dialog" onClick={() => setSummaryOpen(true)}>
+              <Button variant="ghost" size="sm" icon={ChevronUp} aria-haspopup="dialog" onClick={() => setSummaryOpen(true)}>
                 Rincian
               </Button>
             </div>
-            {!lockedReason && <div className="pt-1">{renderActions("bar")}</div>}
+            {!lockedReason && <div className="pt-0.5">{renderActions("bar")}</div>}
           </div>
         </fieldset>
       </form>

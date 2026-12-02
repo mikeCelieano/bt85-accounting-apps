@@ -18,6 +18,7 @@ import {
   cn,
   useToast,
 } from "@/components/ui";
+import { notifyCatalogChanged } from "@/lib/catalog-sync";
 import {
   createUser,
   deleteUser,
@@ -208,8 +209,12 @@ function AccessForm({ user, accounts, onDone, onClose }: { user: AdminUser; acco
     setFailure(null);
     const result = await setAccountAccess(user.user_id, kas);
     setBusy(false);
-    if (result.ok) onDone(`Kas untuk ${user.name} diperbarui.`);
-    else setFailure(messageFor(result.error.key));
+    if (result.ok) {
+      notifyCatalogChanged();
+      onDone(`Kas untuk ${user.name} diperbarui.`);
+    } else {
+      setFailure(messageFor(result.error.key));
+    }
   }
 
   const dirty = kas.length !== user.account_ids.length || kas.some((id) => !user.account_ids.includes(id));
@@ -341,7 +346,7 @@ export function UsersView() {
             phone: "tag",
             sortValue: (user) => user.role,
             cell: (user) => (
-              <span className="flex flex-col items-start gap-1">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="whitespace-nowrap">
                   <Badge tone={user.role === "manager" ? "info" : "neutral"}>{ROLE_LABEL[user.role]}</Badge>
                 </span>
@@ -384,7 +389,7 @@ export function UsersView() {
         rows={users.data ?? []}
         rowKey={(user) => user.user_id}
         renderAction={(user, layout) => (
-          <div className={layout === "table" ? "flex w-[21rem] flex-wrap justify-end gap-1" : "flex flex-wrap justify-end gap-1"}>
+          <div className={layout === "table" ? "flex w-[21rem] flex-wrap justify-end gap-2" : "flex flex-wrap justify-end gap-2!"}>
             <Button variant="ghost" onClick={() => setPanel({ type: "edit", user })}>
               Ubah
             </Button>

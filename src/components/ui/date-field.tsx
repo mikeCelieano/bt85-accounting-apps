@@ -41,6 +41,8 @@ export type DateFieldProps = {
   disabled?: boolean;
   /** For screens that place two dates side by side: below 640px the input may shrink, "Hari ini" is left out and the day line is shortened. */
   compact?: boolean;
+  /** Leaves out the "Dipilih: ..." day line below 640px; the date field and "Hari ini" stay. */
+  hideLongDateOnPhone?: boolean;
 };
 
 function subscribePointer(listener: () => void): () => void {
@@ -76,6 +78,7 @@ export function DateField({
   name,
   disabled,
   compact = false,
+  hideLongDateOnPhone = false,
 }: DateFieldProps) {
   const generated = useId();
   const ids = fieldIds(id ?? generated);
@@ -256,6 +259,7 @@ export function DateField({
         <span className={compact ? "hidden sm:inline-flex" : "contents"}>
           <Button
             variant="secondary"
+            size="touch"
             disabled={disabled || !todayAllowed}
             onClick={() => {
               setNote(null);
@@ -271,9 +275,9 @@ export function DateField({
           {shownNote}
         </p>
       )}
-      {valid && compact && <p className="text-base text-ink-soft sm:hidden">{formatDateLongSafe(value)}</p>}
+      {valid && compact && !hideLongDateOnPhone && <p className="text-base text-ink-soft sm:hidden">{formatDateLongSafe(value)}</p>}
       {valid && (
-        <p className={cn("text-base text-ink-soft", compact && "hidden sm:block")}>
+        <p className={cn("text-base text-ink-soft", (compact || hideLongDateOnPhone) && "hidden sm:block")}>
           Dipilih: <span className="font-bold text-ink">{formatDateLongSafe(value)}</span>
         </p>
       )}

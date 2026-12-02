@@ -17,8 +17,8 @@ import { ChangeRequestDialog } from "./change-request-dialog";
 import { EditEntryDialog } from "./edit-entry-dialog";
 import { EntryHistory } from "./entry-history";
 import { Fact, FactList } from "./facts";
-import { REASON_MAX } from "./form-model";
-import { DELETE_CONSEQUENCE, KIND_LABEL, KIND_TONE, NEEDS_INTERNET } from "./labels";
+import { REASON_MAX, withEntryItem } from "./form-model";
+import { DELETE_CONSEQUENCE, KIND_TONE, NEEDS_INTERNET } from "./labels";
 import { entryRights } from "./permissions";
 import { useAsyncData } from "./use-async";
 import { useLayer } from "./use-layer";
@@ -59,7 +59,6 @@ function EntryFacts({ row }: { row: EntryListRow }) {
   return (
     <div className="flex flex-col gap-3">
       <FactList>
-        <Fact label="Tipe">{KIND_LABEL[row.kind]}</Fact>
         <Fact label="Tanggal">{formatDateLong(row.entry_date)}</Fact>
         {transfer ? (
           <>
@@ -71,6 +70,7 @@ function EntryFacts({ row }: { row: EntryListRow }) {
             <Fact label="Kas">{row.account_name}</Fact>
             <Fact label="Kategori">{row.category_name}</Fact>
             <Fact label={row.category_code === "SALES_TO" ? "Nama sales" : "Rincian"}>{row.subcategory_name}</Fact>
+            {row.item_name && <Fact label="Nama barang">{row.item_name}</Fact>}
             {row.employee_name && <Fact label="Untuk karyawan">{row.employee_name}</Fact>}
           </>
         )}
@@ -222,7 +222,7 @@ export function DetailDialog({ open, target, reference, today, onClose, onChange
             )}
             <EntryFacts row={row} />
             {row.is_in_out_total && <InOutOutflows row={row} />}
-            {rights?.manager && <EntryHistory kind={row.kind} id={row.id} version={row.version} reference={reference} />}
+            {rights?.manager && <EntryHistory kind={row.kind} id={row.id} version={row.version} reference={reference && withEntryItem(reference, row)} />}
           </div>
         )}
       </Dialog>

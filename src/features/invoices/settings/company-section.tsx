@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Banner, Button, FieldError, FileButton, TextArea, TextField, useToast } from "@/components/ui";
+import { Banner, Button, cn, FieldError, FileButton, TextArea, TextField, useToast } from "@/components/ui";
 import { getInvoiceSettings, messageFor, saveCompanyProfile, type ApiErrorKey, type CompanyProfile } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { validateEmail } from "@/lib/validation";
@@ -194,7 +194,7 @@ export function CompanySection({ company }: { company: CompanyProfile | null }) 
             Logo<span className="font-normal text-ink-soft"> (opsional)</span>
           </p>
           <p className="text-base text-ink-soft">Gambar PNG atau JPEG. Ukurannya diperkecil otomatis.</p>
-          <div className="flex min-h-32 items-center justify-center rounded-card border border-edge bg-white p-3">
+          <div className={cn("flex items-center justify-center rounded-card border border-edge bg-white p-3", logo ? "min-h-32" : "min-h-20")}>
             {/* eslint-disable-next-line @next/next/no-img-element -- a data URL held in memory, not a file for the image optimiser */}
             {logo ? <img src={logo} alt="Logo perusahaan" className="max-h-32 max-w-full object-contain" /> : <p className="text-base text-ink-soft">Belum ada logo.</p>}
           </div>

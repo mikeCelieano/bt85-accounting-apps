@@ -41,29 +41,29 @@ export function ChoiceGrid({
 
   return (
     <fieldset
-      className="flex min-w-0 flex-col gap-1.5"
+      className="flex min-w-0 flex-col gap-1"
       aria-describedby={[hint && hintId, error && errorId].filter(Boolean).join(" ") || undefined}
     >
-      <legend className="mb-1.5 text-base font-bold text-ink">
+      <legend className="mb-1 text-base font-bold text-ink">
         {legend}
         {optional && <span className="font-normal text-ink-soft"> (opsional)</span>}
       </legend>
       {hint && (
-        <p id={hintId} className="text-base text-ink-soft">
+        <p id={hintId} className="text-base leading-snug text-ink-soft">
           {hint}
         </p>
       )}
       <div
         className={cn(
           "grid gap-2",
-          columns === "auto" ? "grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))]" : "grid-cols-1",
+          columns === "auto" ? "grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))]" : "grid-cols-1",
         )}
       >
         {options.map((option) => (
           <label
             key={option.value}
             className={cn(
-              "group/choice relative flex min-h-target cursor-pointer items-start gap-3 rounded-control border border-edge bg-surface px-[12px] py-[10px]",
+              "group/choice relative flex min-h-target cursor-pointer items-start gap-2.5 rounded-control border border-edge bg-surface px-[12px] py-[8px]",
               "transition-colors duration-150 hover:bg-sunken",
               "has-checked:border-primary has-checked:bg-primary-soft has-checked:shadow-[0_0_0_1px_var(--color-primary)]",
               "has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus",
@@ -82,13 +82,13 @@ export function ChoiceGrid({
             />
             <span
               aria-hidden
-              className="mt-px flex size-6 shrink-0 items-center justify-center rounded-full border-2 border-edge bg-surface text-white group-has-checked/choice:border-primary group-has-checked/choice:bg-primary"
+              className="mt-px flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-edge bg-surface text-white group-has-checked/choice:border-primary group-has-checked/choice:bg-primary"
             >
-              <Check className="size-4 opacity-0 group-has-checked/choice:opacity-100" strokeWidth={3.5} />
+              <Check className="size-3.5 opacity-0 group-has-checked/choice:opacity-100" strokeWidth={3.5} />
             </span>
             <span className="flex min-w-0 flex-col">
-              <span className="text-base font-bold [overflow-wrap:anywhere]">{option.label}</span>
-              {option.description && <span className="text-base text-ink-soft">{option.description}</span>}
+              <span className="text-base font-bold leading-snug [overflow-wrap:anywhere]">{option.label}</span>
+              {option.description && <span className="text-base leading-snug text-ink-soft">{option.description}</span>}
             </span>
           </label>
         ))}

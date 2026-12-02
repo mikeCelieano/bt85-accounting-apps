@@ -89,6 +89,10 @@ export function useInvoicePages(filter: InvoiceFilter) {
     setLoaded((previous) => (previous ? { ...previous, rows: previous.rows.map((item) => (item.id === row.id ? row : item)) } : previous));
   }, []);
 
+  const removeRow = useCallback((id: string) => {
+    setLoaded((previous) => (previous ? { ...previous, rows: previous.rows.filter((item) => item.id !== id) } : previous));
+  }, []);
+
   return {
     rows: current?.rows ?? [],
     hasMore: Boolean(current?.cursor),
@@ -98,6 +102,7 @@ export function useInvoicePages(filter: InvoiceFilter) {
     loadingMore,
     loadMore,
     replaceRow,
+    removeRow,
     reload: () => setAttempt((value) => value + 1),
   };
 }

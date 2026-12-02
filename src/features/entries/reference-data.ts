@@ -2,6 +2,7 @@
 
 import { getAccountBalances, getReferenceData, type AccountBalances, type ApiResult, type ReferenceData } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { useCatalogChanges } from "@/lib/catalog-sync";
 import { useAsyncData, type AsyncData } from "./use-async";
 
 const REFERENCE_PREFIX = "bt85.ref.";
@@ -91,7 +92,9 @@ async function loadReferenceData(userId: string): Promise<Loaded<ReferenceData>>
 
 export function useReferenceData(): AsyncData<Loaded<ReferenceData>> {
   const { user_id: userId } = useMe();
-  return useAsyncData(userId, () => loadReferenceData(userId));
+  const lists = useAsyncData(userId, () => loadReferenceData(userId));
+  useCatalogChanges(lists.reload);
+  return lists;
 }
 
 /** Balances are the one number shown offline; they carry the time they were read. */

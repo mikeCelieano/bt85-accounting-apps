@@ -350,6 +350,38 @@ isOneToOne: false
       referencedColumns: ["user_id"]
     }
                   ]
+                },"items": {
+                  Row: {
+                    "code": string | null,"created_at": string,"created_by": string | null,"id": string,"is_active": boolean,"is_system": boolean,"name": string,"sort_order": number,"subcategory_id": string,"updated_at": string,"updated_by": string | null,"version": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"is_system"?: boolean,"name": string,"sort_order"?: number,"subcategory_id": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Update: {
+                    "code"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"is_active"?: boolean,"is_system"?: boolean,"name"?: string,"sort_order"?: number,"subcategory_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "items_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["user_id"]
+    },{
+      foreignKeyName: "items_subcategory_id_fkey"
+      columns: ["subcategory_id"]
+isOneToOne: false
+      referencedRelation: "subcategories"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "items_updated_by_fkey"
+      columns: ["updated_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["user_id"]
+    }
+                  ]
                 },"manager_signatures": {
                   Row: {
                     "created_at": string,"created_by": string | null,"image_data_url": string,"updated_at": string,"updated_by": string | null,"user_id": string,"version": number
@@ -384,14 +416,14 @@ isOneToOne: true
                   ]
                 },"outflows": {
                   Row: {
-                    "account_id": string,"amount": number,"category_id": string,"created_at": string,"created_by": string | null,"employee_id": string | null,"entry_date": string,"id": string,"is_in_out": boolean,"kind": string,"note": string | null,"sort_at": string,"subcategory_id": string,"updated_at": string,"updated_by": string | null,"version": number,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
+                    "account_id": string,"amount": number,"category_id": string,"created_at": string,"created_by": string | null,"employee_id": string | null,"entry_date": string,"id": string,"is_in_out": boolean,"item_id": string | null,"kind": string,"note": string | null,"sort_at": string,"subcategory_id": string,"updated_at": string,"updated_by": string | null,"version": number,"void_reason": string | null,"voided_at": string | null,"voided_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id": string,"amount": number,"category_id": string,"created_at"?: string,"created_by"?: string | null,"employee_id"?: string | null,"entry_date": string,"id": string,"is_in_out"?: boolean,"kind"?: string,"note"?: string | null,"sort_at"?: string,"subcategory_id": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                    "account_id": string,"amount": number,"category_id": string,"created_at"?: string,"created_by"?: string | null,"employee_id"?: string | null,"entry_date": string,"id": string,"is_in_out"?: boolean,"item_id"?: string | null,"kind"?: string,"note"?: string | null,"sort_at"?: string,"subcategory_id": string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Update: {
-                    "account_id"?: string,"amount"?: number,"category_id"?: string,"created_at"?: string,"created_by"?: string | null,"employee_id"?: string | null,"entry_date"?: string,"id"?: string,"is_in_out"?: boolean,"kind"?: string,"note"?: string | null,"sort_at"?: string,"subcategory_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
+                    "account_id"?: string,"amount"?: number,"category_id"?: string,"created_at"?: string,"created_by"?: string | null,"employee_id"?: string | null,"entry_date"?: string,"id"?: string,"is_in_out"?: boolean,"item_id"?: string | null,"kind"?: string,"note"?: string | null,"sort_at"?: string,"subcategory_id"?: string,"updated_at"?: string,"updated_by"?: string | null,"version"?: number,"void_reason"?: string | null,"voided_at"?: string | null,"voided_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -418,6 +450,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "employees"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "outflows_item_fkey"
+      columns: ["item_id","subcategory_id"]
+isOneToOne: false
+      referencedRelation: "items"
+      referencedColumns: ["id","subcategory_id"]
     },{
       foreignKeyName: "outflows_subcategory_fkey"
       columns: ["subcategory_id","category_id"]
@@ -551,7 +589,7 @@ isOneToOne: false
           Views: {
             "change_request_list": {
                   Row: {
-                    "decided_at": string | null,"decided_by": string | null,"decided_by_name": string | null,"decision_note": string | null,"entry_account_id": string | null,"entry_account_name": string | null,"entry_amount": number | null,"entry_category_id": string | null,"entry_category_name": string | null,"entry_counter_account_id": string | null,"entry_counter_account_name": string | null,"entry_current_version": number | null,"entry_date": string | null,"entry_employee_id": string | null,"entry_employee_name": string | null,"entry_id": string | null,"entry_is_in_out": boolean | null,"entry_kind": string,"entry_note": string | null,"entry_subcategory_id": string | null,"entry_subcategory_name": string | null,"entry_version": number | null,"entry_voided_at": string | null,"id": string,"proposed_changes": Json | null,"reason": string,"request_type": string,"requested_at": string,"requested_by": string,"requested_by_name": string,"status": string
+                    "decided_at": string | null,"decided_by": string | null,"decided_by_name": string | null,"decision_note": string | null,"entry_account_id": string | null,"entry_account_name": string | null,"entry_amount": number | null,"entry_category_id": string | null,"entry_category_name": string | null,"entry_counter_account_id": string | null,"entry_counter_account_name": string | null,"entry_current_version": number | null,"entry_date": string | null,"entry_employee_id": string | null,"entry_employee_name": string | null,"entry_id": string | null,"entry_is_in_out": boolean | null,"entry_item_code": string | null,"entry_item_id": string | null,"entry_item_name": string | null,"entry_kind": string,"entry_note": string | null,"entry_subcategory_id": string | null,"entry_subcategory_name": string | null,"entry_version": number | null,"entry_voided_at": string | null,"id": string,"proposed_changes": Json | null,"reason": string,"request_type": string,"requested_at": string,"requested_by": string,"requested_by_name": string,"status": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -571,7 +609,7 @@ isOneToOne: false
                   ]
                 },"entry_list": {
                   Row: {
-                    "account_id": string | null,"account_name": string | null,"amount": number | null,"category_code": string | null,"category_id": string | null,"category_name": string | null,"counter_account_id": string | null,"counter_account_name": string | null,"created_at": string | null,"created_by": string | null,"created_by_name": string | null,"employee_id": string | null,"employee_name": string | null,"entry_date": string | null,"has_pending_request": boolean | null,"id": string | null,"is_in_out": boolean | null,"is_in_out_total": boolean | null,"kind": string | null,"note": string | null,"sales_by": string | null,"sort_at": string | null,"subcategory_code": string | null,"subcategory_id": string | null,"subcategory_name": string | null,"updated_at": string | null,"updated_by": string | null,"updated_by_name": string | null,"version": number | null,"void_reason": string | null,"voided_at": string | null
+                    "account_id": string | null,"account_name": string | null,"amount": number | null,"category_code": string | null,"category_id": string | null,"category_name": string | null,"counter_account_id": string | null,"counter_account_name": string | null,"created_at": string | null,"created_by": string | null,"created_by_name": string | null,"employee_id": string | null,"employee_name": string | null,"entry_date": string | null,"has_pending_request": boolean | null,"id": string | null,"is_in_out": boolean | null,"is_in_out_total": boolean | null,"item_code": string | null,"item_id": string | null,"item_name": string | null,"kind": string | null,"note": string | null,"sales_by": string | null,"sort_at": string | null,"subcategory_code": string | null,"subcategory_id": string | null,"subcategory_name": string | null,"updated_at": string | null,"updated_by": string | null,"updated_by_name": string | null,"version": number | null,"void_reason": string | null,"voided_at": string | null
                   }
                   ComputedFields: never
                   Relationships: [
@@ -605,7 +643,7 @@ isOneToOne: false
 { Args: { "p_account_id": string,"p_amount": number,"p_category_id": string,"p_entry_date": string,"p_id": string,"p_note"?: string,"p_subcategory_id": string }; Returns: Json
                            },
 "create_outflow":
-{ Args: { "p_account_id": string,"p_amount": number,"p_category_id": string,"p_employee_id"?: string,"p_entry_date": string,"p_id": string,"p_is_in_out"?: boolean,"p_note"?: string,"p_subcategory_id": string }; Returns: Json
+{ Args: { "p_account_id": string,"p_amount": number,"p_category_id": string,"p_employee_id"?: string,"p_entry_date": string,"p_id": string,"p_is_in_out"?: boolean,"p_item_id"?: string,"p_note"?: string,"p_subcategory_id": string }; Returns: Json
                            },
 "create_transfer":
 { Args: { "p_amount": number,"p_destination_account_id": string,"p_entry_date": string,"p_id": string,"p_note"?: string,"p_source_account_id": string }; Returns: Json
@@ -623,6 +661,9 @@ isOneToOne: false
 { Args: { "p_id": string }; Returns: undefined
                            },
 "delete_employee":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"delete_item":
 { Args: { "p_id": string }; Returns: undefined
                            },
 "delete_signature":
@@ -718,6 +759,9 @@ isOneToOne: false
 "save_invoice":
 { Args: { "p_expected_version": number,"p_header": Json,"p_id": string,"p_items": Json }; Returns: Json
                            },
+"save_item":
+{ Args: { "p_expected_version": number,"p_id": string,"p_is_active"?: boolean,"p_name": string,"p_sort_order"?: number,"p_subcategory_id": string }; Returns: Json
+                           },
 "save_signature":
 { Args: { "p_image_data_url": string }; Returns: Json
                            },
@@ -743,7 +787,7 @@ isOneToOne: false
 { Args: { "p_account_id": string,"p_amount": number,"p_category_id": string,"p_entry_date": string,"p_expected_version": number,"p_id": string,"p_note"?: string,"p_subcategory_id": string }; Returns: Json
                            },
 "update_outflow":
-{ Args: { "p_account_id": string,"p_amount": number,"p_category_id": string,"p_employee_id"?: string,"p_entry_date": string,"p_expected_version": number,"p_id": string,"p_is_in_out"?: boolean,"p_note"?: string,"p_subcategory_id": string }; Returns: Json
+{ Args: { "p_account_id": string,"p_amount": number,"p_category_id": string,"p_employee_id"?: string,"p_entry_date": string,"p_expected_version": number,"p_id": string,"p_is_in_out"?: boolean,"p_item_id"?: string,"p_note"?: string,"p_subcategory_id": string }; Returns: Json
                            },
 "update_transfer":
 { Args: { "p_amount": number,"p_destination_account_id": string,"p_entry_date": string,"p_expected_version": number,"p_id": string,"p_note"?: string,"p_source_account_id": string }; Returns: Json

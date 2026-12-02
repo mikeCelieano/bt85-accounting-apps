@@ -3,6 +3,7 @@
 import { Plus, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Badge, Button, Checkbox, ConfirmDialog, DataTable, EmptyState, FormDialog, MoneyInput, PageHeader, TextField, useToast } from "@/components/ui";
+import { notifyCatalogChanged } from "@/lib/catalog-sync";
 import {
   deleteAccount,
   listAccountsAdmin,
@@ -62,6 +63,7 @@ function AccountDialog({
     if (saved.ok && makeDefault) {
       const promoted = await setDefaultAccount(saved.data.id);
       if (!promoted.ok) {
+        notifyCatalogChanged();
         setBusy(false);
         setFailure(messageFor(promoted.error.key));
         return;
@@ -100,6 +102,7 @@ export function AccountsView() {
     setPanel(null);
     setNotice(null);
     toast.success(text);
+    notifyCatalogChanged();
     list.reload();
   }
 
@@ -111,6 +114,7 @@ export function AccountsView() {
     if (result.ok) {
       setNotice(null);
       toast.success(success);
+      notifyCatalogChanged();
     } else {
       setNotice({ tone: "danger", text: messageFor(result.error.key) });
     }
@@ -165,7 +169,7 @@ export function AccountsView() {
         rows={accounts}
         rowKey={(account) => account.id}
         renderAction={(account, layout) => (
-          <div className={layout === "table" ? "flex justify-end gap-1" : "flex flex-wrap justify-end gap-1"}>
+          <div className={layout === "table" ? "flex justify-end gap-2" : "flex flex-wrap justify-end gap-2!"}>
             <Button variant="ghost" onClick={() => setPanel({ mode: "edit", account })}>
               Ubah
             </Button>
@@ -205,7 +209,7 @@ export function AccountsView() {
         }
       />
       {accounts.length > 1 && (
-        <p className="text-base text-ink-soft">Kas utama tidak bisa diarsipkan atau dihapus; jadikan kas lain sebagai kas utama lebih dulu. Kas yang sudah dipakai di catatan hanya bisa diarsipkan.</p>
+        <p className="text-base text-ink-soft">Kas utama tidak bisa diarsipkan atau dihapus. Kas yang sudah dipakai hanya bisa diarsipkan.</p>
       )}
 
       {panel && <AccountDialog key={panel.mode === "edit" ? panel.account.id : "new"} panel={panel} first={noKas} onDone={done} onClose={() => setPanel(null)} />}

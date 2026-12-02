@@ -1,23 +1,20 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, type ReactNode } from "react";
 import { useSession, type MyContext } from "@/lib/auth";
 import { Banner } from "@/components/ui/banner";
 import { cn } from "@/components/ui/cn";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GlobalBannersProvider, GlobalBannersRegion, useGlobalBanner } from "./global-banners";
-import { InstallNudge } from "./install-nudge";
 import { NavProgress } from "./nav-progress";
 import { TopBar } from "./mobile-nav";
 import { useRestoreFocusAfterToggle, useShellPrefs } from "./shell-state";
 import { SideNav } from "./side-nav";
 
-const SIDE_PADDING = "pl-[max(16px,env(safe-area-inset-left))] pr-[max(16px,env(safe-area-inset-right))]";
-
 function Placeholder({ children }: { children?: ReactNode }) {
   return (
-    <div className={`mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-4 pb-6 pt-[max(16px,env(safe-area-inset-top))] ${SIDE_PADDING}`}>
+    <div className={`mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-4 px-gutter pb-6 pt-[max(16px,env(safe-area-inset-top))]`}>
       {children ?? (
         <div role="status" className="flex flex-col gap-4">
           <span className="sr-only">Memuat…</span>
@@ -31,12 +28,16 @@ function Placeholder({ children }: { children?: ReactNode }) {
   );
 }
 
+// The reminder only takes screen space on the page people open all day and on the page where the password is changed.
+const PASSWORD_REMINDER_PATHS = ["/kas", "/akun"];
+
 function Frame({ me, children }: { me: MyContext; children: ReactNode }) {
   const { sidebarHidden } = useShellPrefs();
+  const pathname = usePathname();
   useRestoreFocusAfterToggle(sidebarHidden);
   useGlobalBanner(
     "password",
-    me.password_change_recommended
+    me.password_change_recommended && PASSWORD_REMINDER_PATHS.includes(pathname.replace(/\/$/, ""))
       ? {
           tone: "warning",
           body: "Password Anda masih password awal. Ganti sekarang agar akun lebih aman.",
@@ -59,8 +60,7 @@ function Frame({ me, children }: { me: MyContext; children: ReactNode }) {
       <Suspense fallback={null}>
         <NavProgress />
       </Suspense>
-      <div className={cn("mx-auto w-full max-w-6xl pb-[calc(2rem+env(safe-area-inset-bottom))] pt-4 lg:px-8 lg:pt-6", sidebarHidden && "lg:max-w-none", SIDE_PADDING)}>
-        <InstallNudge />
+      <div className={cn("mx-auto w-full max-w-6xl px-gutter pb-[calc(2rem+env(safe-area-inset-bottom))] pt-2 md:pt-4 lg:pt-6", sidebarHidden && "lg:max-w-none")}>
         <GlobalBannersRegion />
         <main id="isi" tabIndex={-1} className="outline-none">
           {children}

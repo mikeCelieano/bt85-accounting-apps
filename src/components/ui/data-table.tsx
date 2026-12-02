@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "./button";
 import { cn } from "./cn";
 import { EmptyState } from "./empty-state";
@@ -49,6 +49,7 @@ export type DataTableProps<T> = {
   loadingRows?: number;
   empty?: ReactNode;
   toolbar?: ReactNode;
+  /** The page size control shows from md up; phones use the default size and keep the pager. */
   pageSizeOptions?: readonly PageSize[];
   pageSize?: PageSize;
   defaultPageSize?: PageSize;
@@ -63,11 +64,15 @@ export type DataTableProps<T> = {
    * fits its width: a table that scrolls sideways is its own scroll container, which cannot stick to the page.
    */
   stickyHeaderTop?: string;
-  /** Caps the rows' height (any CSS length) so they scroll inside their own box with the header pinned, instead of lengthening the page. */
+  /**
+   * Caps the table's height (any CSS length) so the rows scroll inside their own box with the header pinned, instead of
+   * lengthening the page. The stacked list is capped the same way only from md up: on a phone it grows with the page,
+   * so there is never a scroll inside a scroll.
+   */
   scrollHeight?: string;
   /**
    * Replaces a row's stacked card on phones with one tappable control (for example a button that opens the details).
-   * Row actions are then left out of the phone layout, and the page size control moves below the list.
+   * Row actions are then left out of the phone layout.
    */
   phoneRow?: (row: T) => ReactNode;
   /** Leaves out the phone sort menu, for pages that offer sorting somewhere else. */
@@ -152,7 +157,6 @@ export function DataTable<T>({
   const [innerSize, setInnerSize] = useState<PageSize>(defaultPageSize ?? pageSizeOptions?.[0] ?? "all");
   const [page, setPage] = useState(0);
   const sizeId = useId();
-  const phoneSizeId = useId();
   const sortId = useId();
   const regionRef = useRef<HTMLDivElement>(null);
   const [scrollsSideways, setScrollsSideways] = useState(false);
@@ -194,7 +198,6 @@ export function DataTable<T>({
   const announcement = sort && sortedColumn ? `Diurutkan menurut ${sortedColumn.header}, ${sort.dir === "asc" ? "naik" : "turun"}` : "";
 
   const showControls = Boolean(toolbar) || Boolean(pageSizeOptions?.length);
-  const sizeBelowOnPhone = Boolean(phoneRow) && Boolean(pageSizeOptions?.length);
 
   const pageSizeControl = (id: string, className?: string) =>
     pageSizeOptions && pageSizeOptions.length > 0 ? (
@@ -226,7 +229,7 @@ export function DataTable<T>({
   const boxed = scrollHeight !== undefined;
   const stickable = boxed || (stickyHeaderTop !== undefined && !scrollsSideways);
   const headerTop = boxed ? "0px" : stickyHeaderTop;
-  const boxStyle = boxed ? { maxHeight: scrollHeight } : undefined;
+  const boxStyle = boxed ? ({ "--box-max": scrollHeight } as CSSProperties) : undefined;
   const actionSticky = scrollsSideways;
   const showTable = !loading && total > 0;
 
@@ -242,30 +245,25 @@ export function DataTable<T>({
     return () => observer.disconnect();
   }, [showTable]);
 
-  const stackedRow = (row: T) =>
-    phoneRow ? (
-      <li key={rowKey(row)}>{phoneRow(row)}</li>
-    ) : (
-        <li key={rowKey(row)} className={cn("flex flex-col gap-1 px-3 py-3", TINT[rowTone?.(row) ?? "neutral"])}>
-          <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-            <div className="flex min-w-[8rem] flex-1 flex-col items-start gap-1">
-              {phoneColumns("tag").map((column) => (
-                <div key={column.id}>{column.cell(row)}</div>
-              ))}
-              {phoneColumns("primary").map((column) => (
+  const stackedRow = (row: T) => {
+    if (phoneRow) return <li key={rowKey(row)}>{phoneRow(row)}</li>;
+    const tags = phoneColumns("tag");
+    const heads = phoneColumns("primary");
+    const sides = [...phoneColumns("amount"), ...phoneColumns("subAmount")];
+    return (
+      <li key={rowKey(row)} className={cn("flex flex-col gap-1 px-3 py-2.5", TINT[rowTone?.(row) ?? "neutral"])}>
+        {(heads.length > 0 || sides.length > 0) && (
+          <div className="flex items-start justify-between gap-x-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              {heads.map((column) => (
                 <div key={column.id} className="font-semibold text-ink [overflow-wrap:anywhere]">
                   {column.cell(row)}
                 </div>
               ))}
-              {phoneColumns("secondary").map((column) => (
-                <div key={column.id} className="text-ink-soft [overflow-wrap:anywhere]">
-                  {column.cell(row)}
-                </div>
-              ))}
             </div>
-            <div className="ml-auto flex flex-col items-end gap-1 text-right">
+            <div className="ml-auto flex max-w-[60%] shrink-0 flex-col items-end gap-0.5 text-right">
               {phoneColumns("amount").map((column) => (
-                <div key={column.id} className="text-lg font-bold tabular-nums [overflow-wrap:anywhere]">
+                <div key={column.id} className="text-lg font-bold tabular-nums leading-snug [overflow-wrap:anywhere]">
                   {column.cell(row)}
                 </div>
               ))}
@@ -276,16 +274,34 @@ export function DataTable<T>({
               ))}
             </div>
           </div>
-          {renderAction && <div className="flex justify-end">{renderAction(row, "stack")}</div>}
-        </li>
+        )}
+        {tags.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 [&>div>.flex-col]:flex-row [&>div>.flex-col]:flex-wrap [&>div>.flex-col]:items-center [&>div>.flex-col]:gap-x-2 [&>div>.flex-col]:gap-y-1">
+            {tags.map((column) => (
+              <div key={column.id}>{column.cell(row)}</div>
+            ))}
+          </div>
+        )}
+        {phoneColumns("secondary").map((column) => (
+          <div key={column.id} className="text-ink-soft [overflow-wrap:anywhere]">
+            {column.cell(row)}
+          </div>
+        ))}
+        {renderAction && (
+          <div className="mt-1 flex flex-wrap justify-end gap-2 border-t border-line pt-1 [&>*]:flex-auto [&>div]:flex [&>div]:flex-wrap [&>div]:gap-2 [&>div>*]:flex-auto [&>div>*:only-child]:flex-none">
+            {renderAction(row, "stack")}
+          </div>
+        )}
+      </li>
     );
+  };
 
   return (
-    <div className={cn("flex flex-col gap-3", className)}>
+    <div className={cn("flex flex-col gap-2", className)}>
       {showControls && (
-        <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-2", !toolbar && sizeBelowOnPhone && "max-md:hidden")}>
+        <div className={cn("flex flex-wrap items-start justify-between gap-x-4 gap-y-2", !toolbar && "max-md:hidden")}>
           <div className="min-w-0 max-sm:w-full">{toolbar}</div>
-          {pageSizeControl(sizeId, sizeBelowOnPhone ? "max-md:hidden" : undefined)}
+          {pageSizeControl(sizeId, "max-md:hidden")}
         </div>
       )}
 
@@ -294,7 +310,7 @@ export function DataTable<T>({
       </p>
 
       {loading ? (
-        <div className="rounded-card border border-line bg-surface p-3">
+        <div className="rounded-card border border-line bg-surface p-2.5">
           <SkeletonList rows={loadingRows} />
         </div>
       ) : total === 0 ? (
@@ -348,7 +364,7 @@ export function DataTable<T>({
             className={cn(
               "hidden rounded-card border border-line bg-surface transition-opacity",
               TABLE_FROM[tableFrom].table,
-              boxed ? "overflow-auto" : stickable ? "overflow-clip" : "overflow-x-auto",
+              boxed ? "max-h-(--box-max) overflow-auto" : stickable ? "overflow-clip" : "overflow-x-auto",
               busy && "opacity-60",
             )}
           >
@@ -416,7 +432,7 @@ export function DataTable<T>({
                           key={column.id}
                           className={cn(
                             "h-target align-top",
-                            dense ? "px-2 py-1" : "px-3 py-2",
+                            dense ? "px-2 py-1" : "px-3 py-1.5",
                             column.numeric && "whitespace-nowrap text-right font-bold tabular-nums",
                             column.className,
                           )}
@@ -427,7 +443,7 @@ export function DataTable<T>({
                       {renderAction && (
                         <td
                           className={cn(
-                            "w-px whitespace-nowrap px-2 py-0 text-right align-middle",
+                            "w-px whitespace-nowrap px-2 py-0.5 text-right align-middle",
                             actionSticky && cn("sticky right-0 z-[1] shadow-[inset_1px_0_0_var(--color-line)]", SOLID_TINT[tone]),
                           )}
                         >
@@ -462,7 +478,8 @@ export function DataTable<T>({
             style={boxStyle}
             className={cn(
               "flex flex-col divide-y divide-line rounded-card border border-line bg-surface transition-opacity",
-              boxed ? "overflow-y-auto" : "overflow-hidden",
+              "overflow-hidden",
+              boxed && "md:max-h-(--box-max) md:overflow-y-auto",
               TABLE_FROM[tableFrom].stack,
               busy && "opacity-60",
             )}
@@ -471,7 +488,7 @@ export function DataTable<T>({
           </ul>
 
           {footer && (
-            <div className={cn("flex flex-col gap-1 rounded-card border border-line bg-sunken px-3 py-3", TABLE_FROM[tableFrom].stack)}>
+            <div className={cn("flex flex-col gap-1 rounded-card border border-line bg-sunken px-3 py-2.5", TABLE_FROM[tableFrom].stack)}>
               <p className="font-bold">{footerLabel}</p>
               <dl className="flex flex-col gap-1">
               {columns
@@ -485,8 +502,6 @@ export function DataTable<T>({
               </dl>
             </div>
           )}
-
-          {sizeBelowOnPhone && <div className="md:hidden">{pageSizeControl(phoneSizeId)}</div>}
 
           {paged && (
             <nav aria-label="Halaman" className="flex flex-wrap items-center justify-between gap-2">

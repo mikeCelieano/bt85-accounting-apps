@@ -11,10 +11,12 @@ import type {
   CategoryRow,
   AdminEmployee,
   CreateUserPayload,
+  ItemRow,
   ResetMode,
   SaveAccountPayload,
   SaveEmployeePayload,
   SaveCategoryPayload,
+  SaveItemPayload,
   SaveSubcategoryPayload,
   SubcategoryRow,
   UpdateUserPayload,
@@ -101,6 +103,22 @@ export function saveSubcategory(payload: SaveSubcategoryPayload): Promise<ApiRes
 
 export function deleteSubcategory(id: string): Promise<ApiResult<void>> {
   return callRpc<void>("delete_subcategory", { p_id: id });
+}
+
+export function saveItem(payload: SaveItemPayload): Promise<ApiResult<ItemRow>> {
+  return callRpc<ItemRow>("save_item", {
+    p_id: payload.id ?? null,
+    p_expected_version: payload.expected_version ?? null,
+    p_subcategory_id: payload.subcategory_id,
+    p_name: payload.name,
+    p_is_active: payload.is_active ?? true,
+    p_sort_order: payload.sort_order ?? null,
+  });
+}
+
+/** Only an item no outflow points at (voided ones included) can go; otherwise the answer is `in_use` and the item can be archived instead. */
+export function deleteItem(id: string): Promise<ApiResult<void>> {
+  return callRpc<void>("delete_item", { p_id: id });
 }
 
 export function setAccountAccess(

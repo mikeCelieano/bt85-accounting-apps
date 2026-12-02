@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { Fragment, useId, type ReactNode } from "react";
 import { Banner, cn } from "@/components/ui";
 import type { ApiError } from "@/lib/api";
 
@@ -46,4 +46,19 @@ export type Notice = { tone: "warning" | "danger"; text: string } | null;
 
 export function NoticeBanner({ notice }: { notice: Notice }) {
   return notice ? <Banner tone={notice.tone}>{notice.text}</Banner> : null;
+}
+
+const FIGURE = /(-?IDR [\d,]+\.\d{2}|\d+(?:,\d+)?%)/;
+
+/** A sentence with its amounts and percentages in bold, so a quiet line still shows the numbers. */
+export function BoldFigures({ text }: { text: string }) {
+  return text.split(FIGURE).map((part, index) =>
+    index % 2 === 1 ? (
+      <strong key={index} className="font-bold whitespace-nowrap text-ink">
+        {part}
+      </strong>
+    ) : (
+      <Fragment key={index}>{part}</Fragment>
+    ),
+  );
 }

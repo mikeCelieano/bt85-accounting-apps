@@ -4,7 +4,12 @@ import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { cn } from "./cn";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost" | "transfer" | "inflow" | "outflow";
-export type ButtonSize = "md" | "lg";
+/**
+ * `sm` and `md` look compact on quiet buttons (secondary, ghost) and keep a full 44px touch area through `hit-area`;
+ * solid buttons stay 44px at `md`. `touch` makes every variant 44px, for a quiet and a solid button side by side.
+ * `lg` (48px) is for the one main action of a screen.
+ */
+export type ButtonSize = "sm" | "md" | "touch" | "lg";
 
 type StyleOptions = { variant?: ButtonVariant; size?: ButtonSize; fullWidth?: boolean };
 
@@ -18,19 +23,23 @@ const VARIANT: Record<ButtonVariant, string> = {
   outflow: "border-keluar bg-keluar text-white hover:border-keluar-hover hover:bg-keluar-hover",
 };
 
-const SIZE: Record<ButtonSize, string> = {
-  md: "min-h-target px-[16px] py-1.5",
-  lg: "min-h-target-lg px-[20px] py-2 text-lg",
-};
+const QUIET: ReadonlySet<ButtonVariant> = new Set(["secondary", "ghost"]);
+
+const SIZE = {
+  sm: { quiet: "hit-area min-h-[2.25rem] px-[10px] py-0.5", solid: "hit-area min-h-control px-[14px] py-0.5" },
+  md: { quiet: "hit-area min-h-control px-[12px] py-0.5", solid: "min-h-target px-[16px] py-1" },
+  touch: { quiet: "min-h-target px-[14px] py-1", solid: "min-h-target px-[16px] py-1" },
+  lg: { quiet: "min-h-target-lg px-[20px] py-2 text-lg", solid: "min-h-target-lg px-[20px] py-2 text-lg" },
+} satisfies Record<ButtonSize, { quiet: string; solid: string }>;
 
 export function buttonClasses({ variant = "primary", size = "md", fullWidth = false }: StyleOptions = {}): string {
   return cn(
-    "inline-flex max-w-full items-center justify-center gap-2 rounded-control border text-center font-bold",
+    "inline-flex max-w-full items-center justify-center gap-1.5 rounded-control border text-center font-bold leading-tight",
     "transition-colors duration-150 select-none",
     "aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:bg-sunken aria-disabled:text-placeholder",
     "disabled:cursor-not-allowed disabled:border-line disabled:bg-sunken disabled:text-placeholder",
     VARIANT[variant],
-    SIZE[size],
+    SIZE[size][QUIET.has(variant) ? "quiet" : "solid"],
     fullWidth && "w-full",
   );
 }

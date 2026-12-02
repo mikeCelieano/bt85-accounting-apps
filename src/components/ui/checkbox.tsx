@@ -21,7 +21,7 @@ export function Checkbox({ label, description, checked, onChange, name, id, disa
     <label
       htmlFor={inputId}
       className={cn(
-        "group/check relative flex min-h-target cursor-pointer items-start gap-3 rounded-control border border-edge bg-surface px-[12px] py-[10px]",
+        "group/check relative flex min-h-target cursor-pointer items-start gap-2.5 rounded-control border border-edge bg-surface px-[12px] py-[8px]",
         "transition-colors duration-150 hover:bg-sunken",
         "has-checked:border-primary has-checked:bg-primary-soft",
         "has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus",
@@ -40,14 +40,14 @@ export function Checkbox({ label, description, checked, onChange, name, id, disa
       />
       <span
         aria-hidden
-        className="mt-px flex size-6 shrink-0 items-center justify-center rounded-box border-2 border-edge bg-surface text-white group-has-checked/check:border-primary group-has-checked/check:bg-primary"
+        className="mt-px flex size-5 shrink-0 items-center justify-center rounded-box border-2 border-edge bg-surface text-white group-has-checked/check:border-primary group-has-checked/check:bg-primary"
       >
-        <Check className="size-4 opacity-0 group-has-checked/check:opacity-100" strokeWidth={3.5} />
+        <Check className="size-3.5 opacity-0 group-has-checked/check:opacity-100" strokeWidth={3.5} />
       </span>
       <span className="flex min-w-0 flex-col">
-        <span className="text-base font-bold [overflow-wrap:anywhere]">{label}</span>
+        <span className="text-base font-bold leading-snug [overflow-wrap:anywhere]">{label}</span>
         {description && (
-          <span id={descriptionId} className="text-base text-ink-soft">
+          <span id={descriptionId} className="text-base leading-snug text-ink-soft">
             {description}
           </span>
         )}

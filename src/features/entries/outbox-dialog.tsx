@@ -90,6 +90,7 @@ export function OutboxDialog({ open, item: initial, onClose, onRepair }: Props) 
                 <Fact label="Kas">{summary.account}</Fact>
                 <Fact label="Kategori">{summary.category}</Fact>
                 <Fact label="Rincian">{summary.subcategory}</Fact>
+                {summary.item && <Fact label="Nama barang">{summary.item}</Fact>}
                 {summary.employee && <Fact label="Untuk karyawan">{summary.employee}</Fact>}
               </>
             )}

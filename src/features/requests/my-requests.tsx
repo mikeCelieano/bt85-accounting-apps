@@ -2,11 +2,11 @@
 
 import { Undo2 } from "lucide-react";
 import { useState } from "react";
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, SkeletonList, useToast } from "@/components/ui";
+import { Banner, Button, ConfirmDialog, EmptyState, SkeletonList, useToast } from "@/components/ui";
 import { cancelChangeRequest, listChangeRequests, messageFor, type ChangeRequestListRow } from "@/lib/api";
-import { ErrorBanner, Section, type Notice } from "@/features/manager/ui";
+import { ErrorBanner, type Notice } from "@/features/manager/ui";
 import { useApi } from "@/features/manager/use-api";
-import { CreateDetails, Decision, EntrySummary, Requested, RequestMeta, requestTitle, STATUS_CHIP, useNames } from "./request-parts";
+import { CreateDetails, Decision, EntrySummary, Requested, RequestCard, RequestMeta, useNames } from "./request-parts";
 
 export function MyRequests() {
   const [target, setTarget] = useState<ChangeRequestListRow | null>(null);
@@ -47,11 +47,10 @@ export function MyRequests() {
       {requests.length > 0 && (
         <ul className="flex flex-col gap-3">
           {requests.map((request) => {
-            const chip = STATUS_CHIP[request.status];
             const isCreate = request.request_type === "create";
             return (
               <li key={request.id}>
-                <Section title={requestTitle(request, "staff")} actions={<Badge tone={chip.tone}>{chip.label}</Badge>}>
+                <RequestCard request={request} audience="staff">
                   <div className="flex flex-col gap-3">
                     {isCreate ? <CreateDetails request={request} /> : <EntrySummary request={request} />}
                     <RequestMeta request={request} />
@@ -63,7 +62,7 @@ export function MyRequests() {
                       </Button>
                     )}
                   </div>
-                </Section>
+                </RequestCard>
               </li>
             );
           })}

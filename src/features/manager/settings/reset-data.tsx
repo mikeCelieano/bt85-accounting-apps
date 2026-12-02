@@ -22,7 +22,7 @@ const COPY: Record<ResetMode, { title: string; button: string; summary: string; 
   transactions: {
     title: "Reset data transaksi?",
     button: "Reset data transaksi",
-    summary: "Menghapus semua kas, catatan, permintaan, customer, invoice, kategori tambahan, dan riwayat perubahan. Akun pengguna, profil perusahaan, logo, dan tanda tangan tetap.",
+    summary: "Menghapus semua kas, catatan, customer, invoice, dan riwayat. Akun pengguna, profil perusahaan, dan tanda tangan tetap ada.",
     deleted: [
       "Semua kas dan saldonya",
       "Semua catatan: pemasukan, pengeluaran, dan transfer",
@@ -37,7 +37,7 @@ const COPY: Record<ResetMode, { title: string; button: string; summary: string; 
   full: {
     title: "Reset total?",
     button: "Reset total",
-    summary: "Seperti hari pertama: semua data di atas ditambah semua akun selain akun Anda, profil perusahaan, logo, dan tanda tangan.",
+    summary: "Seperti hari pertama: semua data di atas, ditambah akun lain, profil perusahaan, dan tanda tangan.",
     deleted: [
       "Semua kas dan saldonya",
       "Semua catatan: pemasukan, pengeluaran, dan transfer",
@@ -176,13 +176,13 @@ export function ResetDataSection() {
   return (
     <Section
       title="Reset data"
-      description="Hanya untuk memulai dari awal. Cadangan lengkap diunduh dulu sebelum apa pun dihapus."
-      className="border-bahaya-edge!"
+      description="Hanya untuk memulai dari awal. Cadangan diunduh dulu sebelum data dihapus."
+      className="mt-4 border-bahaya-edge!"
     >
       <div className="flex flex-col divide-y divide-line">
         {(["transactions", "full"] as const).map((item) => (
-          <div key={item} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
-            <h3 className="text-base font-bold text-ink">{COPY[item].button}</h3>
+          <div key={item} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+            <h3 className="sr-only">{COPY[item].button}</h3>
             <p className="text-base text-ink">{COPY[item].summary}</p>
             <Button variant="danger" disabled={!online} onClick={() => setMode(item)} className="w-full sm:w-auto sm:self-start">
               {COPY[item].button}

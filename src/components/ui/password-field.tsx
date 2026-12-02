@@ -19,7 +19,24 @@ export function PasswordField({ label, hint, error, optional, id, className, aut
   const [visible, setVisible] = useState(false);
 
   return (
-    <Field ids={ids} label={label} hint={hint} error={error} optional={optional}>
+    <Field
+      ids={ids}
+      label={label}
+      hint={hint}
+      error={error}
+      optional={optional}
+      labelAction={
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={visible ? EyeOff : Eye}
+          aria-label={visible ? "Sembunyikan password" : "Lihat password"}
+          onClick={() => setVisible((current) => !current)}
+        >
+          {visible ? "Sembunyikan" : "Lihat"}
+        </Button>
+      }
+    >
       <input
         {...rest}
         id={ids.control}
@@ -32,15 +49,6 @@ export function PasswordField({ label, hint, error, optional, id, className, aut
         aria-describedby={describedBy(ids, { hint: Boolean(hint), error: Boolean(error) })}
         className={cn(controlClasses, className)}
       />
-      <Button
-        variant="ghost"
-        icon={visible ? EyeOff : Eye}
-        aria-label={visible ? "Sembunyikan password" : "Lihat password"}
-        onClick={() => setVisible((current) => !current)}
-        className="-ml-3 self-start"
-      >
-        {visible ? "Sembunyikan" : "Lihat"}
-      </Button>
     </Field>
   );
 }

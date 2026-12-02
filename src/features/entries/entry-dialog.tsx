@@ -25,6 +25,7 @@ import {
   toPayload,
   validate,
   valuesFromOutbox,
+  withDefaultItem,
   withoutErrors,
   type DateRules,
   type FormErrors,
@@ -88,7 +89,7 @@ export function EntryDialog({ open, kind: initialKind, accountId, accountName, t
       ? { kind: repair.kind, values: valuesFromOutbox(repair) }
       : { kind: initialKind, values: { ...emptyValues(today), accountId, ...carryOver } },
   );
-  const [kind, setKind] = useState(initial.kind);
+  const kind = initial.kind;
   const [values, setValues] = useState(initial.values);
   const [errors, setErrors] = useState<FormErrors>({});
   const [reason, setReason] = useState("");
@@ -101,23 +102,17 @@ export function EntryDialog({ open, kind: initialKind, accountId, accountName, t
   const busy = useRef(false);
 
   const proposal = needsProposal(me.role, values.date, today);
-  const dirty = kind !== initial.kind || !sameValues(values, initial.values) || reason !== "";
+  const dirty = !sameValues(values, initial.values) || reason !== "";
 
-  const effective = useMemo<FormValues>(
-    () => (kind === "transfer" && loaded && !values.destinationId ? { ...values, destinationId: soleDestination(loaded, values.accountId) } : values),
-    [kind, loaded, values],
-  );
+  const effective = useMemo<FormValues>(() => {
+    if (!loaded) return values;
+    const filled = kind === "transfer" && !values.destinationId ? { ...values, destinationId: soleDestination(loaded, values.accountId) } : values;
+    return withDefaultItem(kind, filled, loaded);
+  }, [kind, loaded, values]);
 
   const change = (patch: Partial<FormValues>) => {
     setValues((current) => ({ ...current, ...patch }));
     setErrors((current) => withoutErrors(current, patch));
-  };
-
-  const changeKind = (next: EntryKind) => {
-    setKind(next);
-    setValues((current) => ({ ...current, categoryId: "", subcategoryId: "", destinationId: "", isInOut: false, employeeId: "" }));
-    setErrors({});
-    setError(null);
   };
 
   const finish = async (outcome: EntryOutcome) => {
@@ -127,7 +122,11 @@ export function EntryDialog({ open, kind: initialKind, accountId, accountName, t
 
   const savedOutcome = (id: string, version: number): EntryOutcome => {
     const names = loaded ? summaryNames(kind, effective, loaded) : null;
-    const place = kind === "transfer" ? `Ke ${names?.counter_account ?? ""}` : [names?.category, names?.subcategory].filter(Boolean).join(" / ");
+    const item = names?.item_code === "OTHERS" ? null : names?.item;
+    const place =
+      kind === "transfer"
+        ? `Ke ${names?.counter_account ?? ""}`
+        : [[names?.category, names?.subcategory].filter(Boolean).join(" / "), item].filter(Boolean).join(" · ");
     return {
       type: "saved",
       kind,
@@ -251,7 +250,6 @@ export function EntryDialog({ open, kind: initialKind, accountId, accountName, t
             <EntryFields
               mode="create"
               kind={kind}
-              onKindChange={repair ? undefined : changeKind}
               accountName={accountName}
               values={effective}
               errors={errors}

@@ -12,6 +12,8 @@ import {
   REASON_MAX,
   validate,
   valuesFromEntry,
+  withDefaultItem,
+  withEntryItem,
   withoutErrors,
   type DateRules,
   type FormErrors,
@@ -31,8 +33,9 @@ type Props = {
 type Kind = Exclude<RequestType, "create">;
 
 /** A staff member asks a manager to fix or cancel an entry that is no longer theirs to change directly. */
-export function ChangeRequestDialog({ open, row, reference, today, onClose, onSent }: Props) {
+export function ChangeRequestDialog({ open, row, reference: loaded, today, onClose, onSent }: Props) {
   const me = useMe();
+  const reference = useMemo(() => withEntryItem(loaded, row), [loaded, row]);
   const rules = useMemo<DateRules>(() => ({ today, min: me.window_start }), [today, me.window_start]);
   const [type, setType] = useState<Kind>("edit");
   const [values, setValues] = useState<FormValues>(() => valuesFromEntry(row));
@@ -45,7 +48,8 @@ export function ChangeRequestDialog({ open, row, reference, today, onClose, onSe
   const rootRef = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
 
-  const edited = Object.keys(proposedChanges(row.kind, row, values)).length > 0;
+  const effective = useMemo(() => withDefaultItem(row.kind, values, reference), [row.kind, values, reference]);
+  const edited = Object.keys(proposedChanges(row.kind, row, effective)).length > 0;
   const dirty = reason !== "" || type !== "edit" || edited;
 
   const change = (patch: Partial<FormValues>) => {
@@ -56,7 +60,7 @@ export function ChangeRequestDialog({ open, row, reference, today, onClose, onSe
   const submit = async () => {
     if (busy.current) return;
     if (type === "edit") {
-      const found = validate(row.kind, values, rules, reference);
+      const found = validate(row.kind, effective, rules, reference);
       setErrors(found);
       const invalid = firstInvalid(found);
       if (invalid) {
@@ -86,7 +90,7 @@ export function ChangeRequestDialog({ open, row, reference, today, onClose, onSe
       entry_kind: row.kind,
       entry_id: row.id,
       request_type: type,
-      proposed_changes: type === "edit" ? proposedChanges(row.kind, row, values) : null,
+      proposed_changes: type === "edit" ? proposedChanges(row.kind, row, effective) : null,
       reason: reason.trim(),
     });
     busy.current = false;

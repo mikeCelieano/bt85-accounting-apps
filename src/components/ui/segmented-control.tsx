@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { cn } from "./cn";
 
 type SegmentOption<T extends string> = { value: T; label: string; disabled?: boolean };
@@ -11,17 +11,27 @@ export type SegmentedControlProps<T extends string> = {
   value: T;
   onChange: (value: T) => void;
   showLegend?: boolean;
+  hint?: ReactNode;
 };
 
-/** A radio group drawn as joined buttons: arrow keys work and the choice is announced. */
-export function SegmentedControl<T extends string>({ legend, options, value, onChange, showLegend = false }: SegmentedControlProps<T>) {
+/**
+ * A radio group drawn as separate bordered choices: arrow keys work and the choice is announced.
+ * Choices share a row on a phone and stretch to fill it, so a wrapped row never leaves a gap.
+ */
+export function SegmentedControl<T extends string>({ legend, options, value, onChange, showLegend = false, hint }: SegmentedControlProps<T>) {
   const name = useId();
+  const hintId = `${name}-hint`;
   return (
-    <fieldset className="min-w-0">
-      <legend className={showLegend ? "mb-1.5 text-base font-bold text-ink" : "sr-only"}>{legend}</legend>
-      <div className="inline-flex max-w-full flex-wrap gap-px overflow-hidden rounded-control border border-edge bg-edge">
+    <fieldset className="min-w-0" aria-describedby={hint ? hintId : undefined}>
+      <legend className={showLegend ? "mb-1 text-base font-bold text-ink" : "sr-only"}>{legend}</legend>
+      {hint && (
+        <p id={hintId} className="mb-1.5 text-base leading-snug text-ink-soft">
+          {hint}
+        </p>
+      )}
+      <div className="flex max-w-full flex-wrap gap-1.5">
         {options.map((option) => (
-          <label key={option.value} className="relative flex">
+          <label key={option.value} className="relative flex max-sm:flex-auto">
             <input
               type="radio"
               name={name}
@@ -33,10 +43,10 @@ export function SegmentedControl<T extends string>({ legend, options, value, onC
             />
             <span
               className={cn(
-                "inline-flex min-h-target cursor-pointer items-center justify-center bg-surface px-[16px] py-1.5 text-base font-bold text-ink",
+                "inline-flex min-h-target w-full cursor-pointer items-center justify-center rounded-control border border-edge bg-surface px-[14px] py-1 text-base font-bold leading-tight text-ink",
                 "transition-colors duration-150 hover:bg-sunken",
-                "peer-checked:bg-nav peer-checked:text-white peer-checked:hover:bg-nav",
-                "peer-disabled:cursor-not-allowed peer-disabled:text-placeholder",
+                "peer-checked:border-nav peer-checked:bg-nav peer-checked:text-white peer-checked:hover:bg-nav",
+                "peer-disabled:cursor-not-allowed peer-disabled:border-line peer-disabled:text-placeholder",
                 "peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus",
               )}
             >

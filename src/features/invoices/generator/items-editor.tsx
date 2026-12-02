@@ -41,11 +41,11 @@ export function ItemsEditor({ items, errors, lineTotals, onChange, onAdd, onRemo
 
   return (
     <div className="flex flex-col gap-2 sm:gap-3">
-      <ol className="flex flex-col gap-2 sm:gap-3">
+      <ol className="flex flex-col divide-y divide-line">
         {items.map((item, index) => {
           const error = errors[item.key] ?? {};
           return (
-            <li key={item.key} className="@container flex flex-col gap-2 rounded-control border border-line p-[8px] sm:p-[12px]">
+            <li key={item.key} className="@container flex flex-col gap-3 py-3 last:pb-0">
               {items.length > 1 && (
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-base font-bold text-ink">Barang {index + 1}</h3>
@@ -105,6 +105,8 @@ export function ItemsEditor({ items, errors, lineTotals, onChange, onAdd, onRemo
           );
         })}
       </ol>
+
+      <p className="text-base text-ink-soft">Ketik jumlah dalam rupiah, tanpa sen.</p>
 
       <Button variant="secondary" icon={Plus} onClick={onAdd} className="self-start">
         Tambah barang

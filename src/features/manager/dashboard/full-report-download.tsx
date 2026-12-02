@@ -1,17 +1,19 @@
 "use client";
 
 import { FileSpreadsheet, FileText } from "lucide-react";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Button } from "@/components/ui";
 import { getReportData } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { fullReportFileName, PDF_TYPE, XLSX_TYPE } from "../reports/deliver";
 import { BUSY_LABEL, useFileExport, type ExportJob } from "../reports/use-file-export";
 
-export function FullReportDownload({ from, to, disabled }: { from: string; to: string; disabled: boolean }) {
+/** The two download buttons for the page header, and the result banner that belongs below the header. */
+export function useFullReportDownload({ from, to, disabled }: { from: string; to: string; disabled: boolean }): { actions: ReactNode; status: ReactNode } {
   const me = useMe();
   const { busy, run, status } = useFileExport();
   const labelId = useId();
+  const hintId = useId();
 
   function exportAs(job: ExportJob) {
     return run(job, async () => {
@@ -27,25 +29,24 @@ export function FullReportDownload({ from, to, disabled }: { from: string; to: s
     });
   }
 
-  return (
-    <div className="mt-4 flex flex-col gap-3 border-t border-line pt-4">
-      <div role="group" aria-labelledby={labelId} className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1 basis-64">
-          <p id={labelId} className="text-base font-bold text-ink">
-            Unduh laporan lengkap
-          </p>
-          <p className="text-base text-ink-soft">Ringkasan laba-rugi, rincian pendapatan dan pengeluaran, saldo kas, dan semua catatan pada periode ini.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" icon={FileText} disabled={disabled || busy === "excel"} loading={busy === "pdf"} loadingLabel={BUSY_LABEL} onClick={() => exportAs("pdf")}>
-            PDF
-          </Button>
-          <Button variant="secondary" icon={FileSpreadsheet} disabled={disabled || busy === "pdf"} loading={busy === "excel"} loadingLabel={BUSY_LABEL} onClick={() => exportAs("excel")}>
-            Excel
-          </Button>
-        </div>
+  const actions = (
+    <div className="flex flex-col sm:items-end">
+      <div role="group" aria-labelledby={labelId} aria-describedby={hintId} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span id={labelId} className="text-base text-ink-soft">
+          Unduh laporan lengkap
+        </span>
+        <Button size="sm" variant="secondary" icon={FileText} disabled={disabled || busy === "excel"} loading={busy === "pdf"} loadingLabel={BUSY_LABEL} onClick={() => exportAs("pdf")}>
+          PDF
+        </Button>
+        <Button size="sm" variant="secondary" icon={FileSpreadsheet} disabled={disabled || busy === "pdf"} loading={busy === "excel"} loadingLabel={BUSY_LABEL} onClick={() => exportAs("excel")}>
+          Excel
+        </Button>
       </div>
-      {status}
+      <p id={hintId} className="sr-only text-base text-ink-soft sm:not-sr-only">
+        Ringkasan laba-rugi, rincian, saldo kas, dan semua catatan.
+      </p>
     </div>
   );
+
+  return { actions, status };
 }

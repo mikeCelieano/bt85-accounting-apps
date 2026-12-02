@@ -42,11 +42,11 @@ function ToastCard({ text, onClose }: { text: string; onClose: () => void }) {
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="pointer-events-auto flex max-w-md items-center gap-3 rounded-card border border-masuk-edge bg-masuk-soft py-2 pl-4 pr-2 text-base text-ink shadow-raised"
+      className="pointer-events-auto flex max-w-md items-center gap-2.5 rounded-card border border-masuk-edge bg-masuk-soft py-1.5 pl-3 pr-1.5 text-base text-ink shadow-raised"
     >
       <CircleCheck aria-hidden className="size-5 shrink-0 text-masuk" />
       <p className="min-w-0 flex-1 [overflow-wrap:anywhere]">{text}</p>
-      <Button variant="ghost" icon={X} aria-label="Tutup pemberitahuan" onClick={onClose} className="shrink-0">
+      <Button variant="ghost" size="sm" icon={X} aria-label="Tutup pemberitahuan" onClick={onClose} className="shrink-0">
         Tutup
       </Button>
     </div>

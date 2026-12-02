@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { SessionProvider } from "@/lib/auth";
 import { ToastProvider } from "@/components/ui/toast";
 import { APP_NAME } from "@/lib/config";
+import { DISPLAY_SIZE_SCRIPT } from "@/lib/display-size/script";
 import "./globals.css";
 
 const atkinson = localFont({
@@ -41,7 +42,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="id" className={atkinson.variable}>
+    <html lang="id" className={atkinson.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: DISPLAY_SIZE_SCRIPT }} />
+      </head>
       <body>
         <SessionProvider>
           <ToastProvider>{children}</ToastProvider>

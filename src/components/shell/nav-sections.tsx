@@ -101,9 +101,9 @@ export function NavSections({
         const { emptyAction } = section;
         return (
           <div key={section.id} className="border-t border-nav-line first:border-t-0">
-            <div className={cn("pt-1", EDGE)}>
+            <div className={cn("pt-0.5", EDGE)}>
               {section.alwaysOpen ? (
-                <p id={headingId} className="flex min-h-target items-center px-3 text-base font-bold tracking-wide text-nav-muted">
+                <p id={headingId} className="flex min-h-control items-center px-3 text-base font-bold tracking-wide text-nav-muted">
                   {section.title}
                 </p>
               ) : (
@@ -113,7 +113,7 @@ export function NavSections({
                   aria-expanded={open}
                   aria-controls={listId}
                   onClick={() => setGroupOpen(section.id, !open)}
-                  className="flex min-h-target w-full items-center justify-between gap-2 rounded-control px-3 text-left text-base font-bold tracking-wide text-nav-muted transition-colors duration-150 hover:bg-nav-hover hover:text-nav-ink"
+                  className="hit-area flex min-h-control w-full items-center justify-between gap-2 rounded-control px-3 text-left text-base font-bold tracking-wide text-nav-muted transition-colors duration-150 hover:bg-nav-hover hover:text-nav-ink"
                 >
                   <span>{section.title}</span>
                   <ChevronDown aria-hidden className={cn("size-5 shrink-0 transition-transform duration-150 motion-reduce:transition-none", !open && "-rotate-90")} />
@@ -121,7 +121,7 @@ export function NavSections({
               )}
             </div>
             {section.items.length === 0 ? (
-              <div className={cn("bg-nav-sub py-2", EDGE)}>
+              <div className={cn("bg-nav-sub py-1.5", EDGE)}>
                 <p className="px-3 text-base text-nav-muted">{section.emptyText}</p>
                 {emptyAction && (
                   <Link
@@ -134,7 +134,7 @@ export function NavSections({
                 )}
               </div>
             ) : (
-              <ul id={listId} aria-labelledby={headingId} hidden={!open} className={cn("flex flex-col gap-0.5 bg-nav-sub py-1.5", EDGE)}>
+              <ul id={listId} aria-labelledby={headingId} hidden={!open} className={cn("flex flex-col bg-nav-sub py-1", EDGE)}>
                 {section.items.map((item) => {
                   const current = isActiveLink(item, pathname, kasId);
                   return (
@@ -145,7 +145,7 @@ export function NavSections({
                         aria-current={current ? "page" : undefined}
                         onClick={onNavigate && ((event) => onNavigate(item.href, event, current))}
                         className={cn(
-                          "flex min-h-target items-center gap-3 rounded-control px-3 py-1.5 text-base transition-colors duration-150",
+                          "flex min-h-target items-center gap-3 rounded-control px-3 py-1 text-base transition-colors duration-150",
                           current ? "bg-nav-active font-bold text-white" : "font-semibold text-nav-ink hover:bg-nav-hover",
                         )}
                       >
@@ -175,7 +175,7 @@ export function BrandTitle({ me, className }: { me: MyContext; className?: strin
 
 export function UserBlock({ me, roleLabel }: { me: MyContext; roleLabel: string }) {
   return (
-    <div className="border-t border-nav-line px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+    <div className="border-t border-nav-line px-5 py-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
       <p className="text-base font-bold text-white [overflow-wrap:anywhere]">{me.name}</p>
       <p className="text-base text-nav-muted">{roleLabel}</p>
     </div>

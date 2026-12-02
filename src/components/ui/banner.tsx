@@ -20,7 +20,7 @@ export type BannerProps = {
   /** A quiet second button for messages the user may put away, such as "Nanti saja". */
   dismiss?: { label: string; onClick: () => void };
   className?: string;
-  /** Tighter padding and spacing for notices that sit above every page, so they take less of a phone screen. */
+  /** A little less padding, for notices that sit above every page. */
   compact?: boolean;
 };
 
@@ -36,33 +36,27 @@ export function Banner({ tone = "info", title, children, action, dismiss, classN
   const urgent = tone === "danger" || tone === "warning";
 
   return (
-    <div
-      role={urgent ? "alert" : "status"}
-      className={cn(
-        "flex items-start rounded-card border",
-        compact ? "gap-2 px-[10px] pb-[3px] pt-[6px] sm:gap-[12px] sm:p-[10px]" : "gap-[12px] p-[12px]",
-        box,
-        className,
-      )}
-    >
-      <Icon aria-hidden className={cn("size-5 shrink-0", compact ? "mt-[3px]" : "mt-0.5", accent)} />
-      <div className={cn("flex min-w-0 flex-1 flex-col [overflow-wrap:anywhere]", compact ? "gap-0.5 sm:gap-1" : "gap-1.5")}>
-        {title && <p className={cn("text-base font-bold", accent)}>{title}</p>}
-        {children && <div className={cn("text-base text-ink", compact && "leading-snug")}>{children}</div>}
+    <div role={urgent ? "alert" : "status"} className={cn("flex items-start gap-2.5 rounded-card border px-3", compact ? "py-1.5" : "py-2", box, className)}>
+      <Icon aria-hidden className={cn("size-5 shrink-0", compact ? "mt-[3px]" : "mt-[2px]", accent)} />
+      <div className="flex min-w-0 flex-1 flex-col gap-1 [overflow-wrap:anywhere] sm:flex-row sm:items-center sm:gap-x-4">
+        <div className="flex min-w-0 flex-1 flex-col">
+          {title && <p className={cn("text-base font-bold leading-snug", accent)}>{title}</p>}
+          {children && <div className="text-base leading-snug text-ink">{children}</div>}
+        </div>
         {(action || dismiss) && (
-          <div className={cn("flex flex-wrap", compact ? "gap-x-2 gap-y-0 sm:gap-y-1" : "gap-2")}>
+          <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-0.5 sm:justify-end">
             {action &&
               (action.href ? (
-                <ButtonLink href={action.href} variant="secondary">
+                <ButtonLink href={action.href} variant="secondary" size="sm">
                   {action.label}
                 </ButtonLink>
               ) : (
-                <Button variant="secondary" loading={action.loading} onClick={action.onClick}>
+                <Button variant="secondary" size="sm" loading={action.loading} onClick={action.onClick}>
                   {action.label}
                 </Button>
               ))}
             {dismiss && (
-              <Button variant="ghost" onClick={dismiss.onClick}>
+              <Button variant="ghost" size="sm" onClick={dismiss.onClick}>
                 {dismiss.label}
               </Button>
             )}

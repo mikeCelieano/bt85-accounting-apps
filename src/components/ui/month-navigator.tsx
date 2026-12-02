@@ -41,45 +41,49 @@ function CompactMonthNavigator({ value, onChange, min, max, className }: Omit<Mo
   const atMax = Boolean(max) && value >= (max as string);
   const before = addMonths(value, -1);
   const after = addMonths(value, 1);
-  const edge = "shrink-0 px-[12px]!";
+  const edge = "shrink-0 gap-1! px-[6px]!";
 
+  // One row when the longest label ("September 2026") fits next to both buttons; otherwise the list takes its own row above them.
+  // Full width because the size container has no intrinsic width: inside a wrapping flex row it would collapse to nothing.
   return (
-    <fieldset className={cn("min-w-0", className)}>
+    <fieldset className={cn("w-full min-w-0", className)}>
       <legend className="sr-only">Pilih bulan</legend>
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          aria-disabled={atMin || undefined}
-          aria-label={`Bulan sebelumnya, ${fullName(before)}`}
-          onClick={() => !atMin && onChange(before)}
-          className={cn(buttonClasses({ variant: "secondary" }), edge)}
-        >
-          <ChevronLeft aria-hidden className="size-5 shrink-0" />
-          <span>{shortName(before)}</span>
-        </button>
-        <div className="relative min-w-[8.5rem] flex-1">
-          <label htmlFor={listId} className="sr-only">
-            Bulan dan tahun
-          </label>
-          <select id={listId} value={value} onChange={(event) => onChange(event.currentTarget.value)} className={cn(selectClasses, "font-bold")}>
-            {monthList(value, min, max).map((month) => (
-              <option key={month} value={month}>
-                {formatMonthYear(month)}
-              </option>
-            ))}
-          </select>
-          <SelectChevron />
+      <div className="@container">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-disabled={atMin || undefined}
+            aria-label={`Bulan sebelumnya, ${fullName(before)}`}
+            onClick={() => !atMin && onChange(before)}
+            className={cn(buttonClasses({ variant: "secondary", size: "touch" }), edge, "@max-[20.5rem]:flex-1")}
+          >
+            <ChevronLeft aria-hidden className="size-4 shrink-0" />
+            <span>{shortName(before)}</span>
+          </button>
+          <div className="relative order-first basis-full @min-[20.5rem]:order-none @min-[20.5rem]:min-w-0 @min-[20.5rem]:flex-1 @min-[20.5rem]:basis-0">
+            <label htmlFor={listId} className="sr-only">
+              Bulan dan tahun
+            </label>
+            <select id={listId} value={value} onChange={(event) => onChange(event.currentTarget.value)} className={cn(selectClasses, "pr-8! font-bold")}>
+              {monthList(value, min, max).map((month) => (
+                <option key={month} value={month}>
+                  {formatMonthYear(month)}
+                </option>
+              ))}
+            </select>
+            <SelectChevron />
+          </div>
+          <button
+            type="button"
+            aria-disabled={atMax || undefined}
+            aria-label={`Bulan berikutnya, ${fullName(after)}`}
+            onClick={() => !atMax && onChange(after)}
+            className={cn(buttonClasses({ variant: "secondary", size: "touch" }), edge, "@max-[20.5rem]:flex-1")}
+          >
+            <span>{shortName(after)}</span>
+            <ChevronRight aria-hidden className="size-4 shrink-0" />
+          </button>
         </div>
-        <button
-          type="button"
-          aria-disabled={atMax || undefined}
-          aria-label={`Bulan berikutnya, ${fullName(after)}`}
-          onClick={() => !atMax && onChange(after)}
-          className={cn(buttonClasses({ variant: "secondary" }), edge)}
-        >
-          <span>{shortName(after)}</span>
-          <ChevronRight aria-hidden className="size-5 shrink-0" />
-        </button>
       </div>
     </fieldset>
   );
@@ -134,7 +138,7 @@ function FullMonthNavigator({ value, onChange, min, max, className }: Omit<Month
           type="button"
           aria-disabled={atMin || undefined}
           onClick={step(-1, atMin)}
-          className={cn(buttonClasses({ variant: "secondary" }), "max-sm:order-2 max-sm:flex-1 sm:whitespace-nowrap")}
+          className={cn(buttonClasses({ variant: "secondary", size: "touch" }), "whitespace-nowrap max-sm:order-2 max-sm:flex-1 max-sm:px-[8px]")}
         >
           <ChevronLeft aria-hidden className="size-5 shrink-0" />
           <span>Bulan sebelumnya</span>
@@ -187,7 +191,7 @@ function FullMonthNavigator({ value, onChange, min, max, className }: Omit<Month
           type="button"
           aria-disabled={atMax || undefined}
           onClick={step(1, atMax)}
-          className={cn(buttonClasses({ variant: "secondary" }), "max-sm:order-3 max-sm:flex-1 sm:whitespace-nowrap")}
+          className={cn(buttonClasses({ variant: "secondary", size: "touch" }), "whitespace-nowrap max-sm:order-3 max-sm:flex-1 max-sm:px-[8px]")}
         >
           <span>Bulan berikutnya</span>
           <ChevronRight aria-hidden className="size-5 shrink-0" />

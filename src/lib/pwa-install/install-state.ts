@@ -15,7 +15,6 @@ export type InstallState = {
   canPrompt: boolean;
   /** iPhone and iPad only: the page is open in Safari itself, the one browser with the full steps. */
   inSafari: boolean;
-  nudgeDismissed: boolean;
   prompt: () => Promise<PromptResult>;
 };
 
@@ -24,12 +23,9 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-const NUDGE_KEY = "bt85.installNudgeDismissed";
-
 const listeners = new Set<() => void>();
 let deferred: InstallPromptEvent | null = null;
 let installed = false;
-let nudgeDismissedInMemory = false;
 let snapshot: InstallState | null = null;
 
 async function prompt(): Promise<PromptResult> {
@@ -52,7 +48,6 @@ const SERVER_STATE: InstallState = {
   installed: false,
   canPrompt: false,
   inSafari: true,
-  nudgeDismissed: true,
   prompt,
 };
 
@@ -73,15 +68,6 @@ function detectStandalone(): boolean {
   );
 }
 
-function readNudgeDismissed(): boolean {
-  if (nudgeDismissedInMemory) return true;
-  try {
-    return window.localStorage.getItem(NUDGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
 function compute(): InstallState {
   return {
     platform: detectPlatform(),
@@ -89,7 +75,6 @@ function compute(): InstallState {
     installed,
     canPrompt: deferred !== null,
     inSafari: !/CriOS|FxiOS|EdgiOS|OPiOS/.test(navigator.userAgent),
-    nudgeDismissed: readNudgeDismissed(),
     prompt,
   };
 }
@@ -100,8 +85,7 @@ function sameState(a: InstallState, b: InstallState): boolean {
     a.standalone === b.standalone &&
     a.installed === b.installed &&
     a.canPrompt === b.canPrompt &&
-    a.inSafari === b.inSafari &&
-    a.nudgeDismissed === b.nudgeDismissed
+    a.inSafari === b.inSafari
   );
 }
 
@@ -135,16 +119,6 @@ if (typeof window !== "undefined") {
     refresh();
   });
   window.matchMedia("(display-mode: standalone)").addEventListener("change", refresh);
-}
-
-export function dismissInstallNudge(): void {
-  nudgeDismissedInMemory = true;
-  try {
-    window.localStorage.setItem(NUDGE_KEY, "1");
-  } catch {
-    // Without storage the nudge stays hidden for this visit only.
-  }
-  refresh();
 }
 
 export function useInstallState(): InstallState {

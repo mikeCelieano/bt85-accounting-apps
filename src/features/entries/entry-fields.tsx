@@ -1,20 +1,20 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { Banner, Button, Checkbox, Combobox, DateField, FieldError, LayerLink, MoneyInput, Select, TextArea } from "@/components/ui";
+import { CircleHelp } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { Banner, Button, Checkbox, Combobox, DateField, FieldError, LayerLink, MoneyInput, Select, TextArea, ToneTag } from "@/components/ui";
 import type { EntryKind, ReferenceData, ReferenceEmployee } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { formatIDR } from "@/lib/format";
-import { findCategory, isPerEmployee, NOTE_MAX, type DateRules, type FormErrors, type FormValues } from "./form-model";
-import { KIND_LABEL } from "./labels";
+import { asksItem, findCategory, findSubcategory, isPerEmployee, NOTE_MAX, type DateRules, type FormErrors, type FormValues } from "./form-model";
+import { KIND_LABEL, KIND_TONE } from "./labels";
 
 type SourceBalance = { name: string; amount: number };
 
 type Props = {
   mode: "create" | "edit";
   kind: EntryKind;
-  onKindChange?: (kind: EntryKind) => void;
-  /** The kas of the page the form was opened from; shown as plain text when creating. */
+  /** The kas of the page the form was opened from; shown next to the type when creating. */
   accountName: string;
   values: FormValues;
   errors: FormErrors;
@@ -31,20 +31,32 @@ type Props = {
 
 const STAFF_WINDOW_REASON = "Staf hanya bisa mengisi 7 hari terakhir";
 
+const IN_OUT_SUMMARY = "Uang diambil dari hasil jualan.";
+
 const IN_OUT_HELP =
   "Centang jika uang ini diambil dari hasil jualan sebelum uangnya dihitung. Jangan centang jika uang langsung dipotong dari saldo kas.";
-
-const KINDS: EntryKind[] = ["inflow", "outflow", "transfer"];
 
 const NEEDS_TWO_KAS = "Transfer butuh minimal 2 kas.";
 const NO_SALES_NAMES = "Belum ada nama sales.";
 const NO_EMPLOYEES = "Belum ada karyawan.";
 
-function FixedText({ label, children }: { label: string; children: ReactNode }) {
+function InOutField({ checked, disabled, onChange }: { checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
+  const [explained, setExplained] = useState(false);
+  const helpId = useId();
   return (
-    <p className="text-base text-ink">
-      <span className="font-bold">{label}:</span> {children}
-    </p>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="min-w-0 flex-1 basis-56">
+          <Checkbox label="Transaksi In-Out" description={IN_OUT_SUMMARY} checked={checked} disabled={disabled} onChange={onChange} />
+        </div>
+        <Button variant="ghost" size="sm" icon={CircleHelp} aria-expanded={explained} aria-controls={helpId} onClick={() => setExplained((value) => !value)}>
+          Apa ini?
+        </Button>
+      </div>
+      <p id={helpId} hidden={!explained} className="text-base text-ink-soft">
+        {IN_OUT_HELP}
+      </p>
+    </div>
   );
 }
 
@@ -52,7 +64,6 @@ function FixedText({ label, children }: { label: string; children: ReactNode }) 
 export function EntryFields({
   mode,
   kind,
-  onKindChange,
   accountName,
   values,
   errors,
@@ -74,21 +85,18 @@ export function EntryFields({
   const categories = reference.categories.filter((item) => item.kind === kind);
   const noSalesNames = category?.code === "SALES_TO" && category.subcategories.every((sub) => sub.code === "OTHERS");
   const perEmployee = kind === "outflow" && isPerEmployee(reference, values.categoryId, values.subcategoryId);
+  const perItem = kind === "outflow" && asksItem(reference, values.categoryId, values.subcategoryId);
+  const items = findSubcategory(reference, values.categoryId, values.subcategoryId)?.items ?? [];
   const employees = [...(reference.employees ?? [])];
   if (currentEmployee && !employees.some((employee) => employee.id === currentEmployee.id)) employees.push(currentEmployee);
 
-  const kindField = (
-    <div data-field="kind">
-      {editing || !onKindChange ? (
-        <FixedText label="Tipe">{KIND_LABEL[kind]}</FixedText>
-      ) : (
-        <Select label="Tipe" value={kind} disabled={disabled} onChange={(event) => onKindChange(event.currentTarget.value as EntryKind)}>
-          {KINDS.map((item) => (
-            <option key={item} value={item}>
-              {KIND_LABEL[item]}
-            </option>
-          ))}
-        </Select>
+  const typeLine = (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <ToneTag kind={KIND_TONE[kind]} label={KIND_LABEL[kind]} />
+      {!editing && (
+        <p className="min-w-0 text-base text-ink-soft [overflow-wrap:anywhere]">
+          {isTransfer ? "Dari kas" : "Kas"}: <span className="font-bold text-ink">{accountName}</span>
+        </p>
       )}
     </div>
   );
@@ -96,7 +104,7 @@ export function EntryFields({
   if (isTransfer && !editing && destinations.length === 0) {
     return (
       <div className="flex flex-col gap-4">
-        {kindField}
+        {typeLine}
         <Banner tone="warning">
           {manager ? (
             <>
@@ -113,7 +121,7 @@ export function EntryFields({
 
   return (
     <div className="flex flex-col gap-4">
-      {kindField}
+      {typeLine}
 
       <div data-field="date">
         <DateField
@@ -126,14 +134,15 @@ export function EntryFields({
           today={rules.today}
           error={errors.date}
           disabled={disabled}
+          hideLongDateOnPhone
         />
       </div>
       {afterDate}
 
       {isTransfer ? (
         <>
-          <div data-field="account">
-            {editing ? (
+          {editing && (
+            <div data-field="account">
               <Select
                 label="Dari kas"
                 value={values.accountId}
@@ -150,10 +159,8 @@ export function EntryFields({
                   </option>
                 ))}
               </Select>
-            ) : (
-              <FixedText label="Dari kas">{accountName}</FixedText>
-            )}
-          </div>
+            </div>
+          )}
           <div data-field="destination">
             <Select
               label="Ke kas"
@@ -171,19 +178,19 @@ export function EntryFields({
             </Select>
           </div>
           {sourceBalance && (
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-card border border-line bg-sunken/60 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <p className="min-w-0 text-base text-ink [overflow-wrap:anywhere]">
                 Saldo {sourceBalance.name} saat ini: <span className="font-bold tabular-nums">{formatIDR(sourceBalance.amount)}</span>
               </p>
-              <Button variant="secondary" disabled={disabled || sourceBalance.amount <= 0} onClick={() => onChange({ amount: sourceBalance.amount })}>
+              <Button variant="secondary" size="sm" disabled={disabled || sourceBalance.amount <= 0} onClick={() => onChange({ amount: sourceBalance.amount })}>
                 Pakai seluruh saldo
               </Button>
             </div>
           )}
         </>
       ) : (
-        <div data-field="account">
-          {editing ? (
+        editing && (
+          <div data-field="account">
             <Select
               label="Kas"
               value={values.accountId}
@@ -197,10 +204,8 @@ export function EntryFields({
                 </option>
               ))}
             </Select>
-          ) : (
-            <FixedText label="Kas">{accountName}</FixedText>
-          )}
-        </div>
+          </div>
+        )
       )}
 
       <div data-field="amount">
@@ -216,7 +221,7 @@ export function EntryFields({
               placeholder="Pilih kategori"
               disabled={disabled}
               error={errors.category}
-              onChange={(event) => onChange({ categoryId: event.currentTarget.value, subcategoryId: "", employeeId: "" })}
+              onChange={(event) => onChange({ categoryId: event.currentTarget.value, subcategoryId: "", employeeId: "", itemId: "" })}
             >
               {categories.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -235,6 +240,7 @@ export function EntryFields({
                   onChange({
                     subcategoryId,
                     employeeId: category.subcategories.find((sub) => sub.id === subcategoryId)?.per_employee ? values.employeeId : "",
+                    itemId: subcategoryId === values.subcategoryId ? values.itemId : "",
                   })
                 }
                 error={errors.subcategory}
@@ -255,6 +261,19 @@ export function EntryFields({
             </div>
           )}
         </>
+      )}
+
+      {perItem && (
+        <div data-field="item">
+          <Combobox
+            label="Nama barang"
+            value={values.itemId || null}
+            options={items.map((item) => ({ value: item.id, label: item.name }))}
+            onChange={(itemId) => onChange({ itemId })}
+            error={errors.item}
+            disabled={disabled}
+          />
+        </div>
       )}
 
       {perEmployee && (
@@ -285,7 +304,7 @@ export function EntryFields({
       )}
 
       {kind === "outflow" && (
-        <Checkbox label="Transaksi In-Out" description={IN_OUT_HELP} checked={values.isInOut} disabled={disabled} onChange={(isInOut) => onChange({ isInOut })} />
+        <InOutField checked={values.isInOut} disabled={disabled} onChange={(isInOut) => onChange({ isInOut })} />
       )}
 
       <TextArea

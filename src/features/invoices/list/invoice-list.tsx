@@ -1,10 +1,11 @@
 "use client";
 
-import { FileText, Plus } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { FileText, Plus, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Button,
   ButtonLink,
+  cn,
   Combobox,
   DataTable,
   EmptyState,
@@ -17,7 +18,7 @@ import {
   type DataColumn,
   type SortState,
 } from "@/components/ui";
-import { useToday } from "@/features/entries/use-today";
+import { usePhoneLayout } from "@/features/entries/viewport";
 import { ErrorBanner } from "@/features/manager/ui";
 import { useApi } from "@/features/manager/use-api";
 import { listCustomers, type Invoice, type InvoiceListRow, type InvoiceSort, type InvoiceStatusFilter } from "@/lib/api";
@@ -26,7 +27,6 @@ import { formatDate, formatIDR, monthBounds, monthOf } from "@/lib/format";
 import { PAYMENT_STATUS_LABEL } from "../labels";
 import { useInvoiceDelivery } from "../pdf/use-invoice-delivery";
 import { InvoiceActions } from "./invoice-actions";
-import { OverdueSection } from "./overdue-section";
 import { MarkPaidDialog, UnmarkPaidDialog } from "./payment-dialogs";
 import { PaymentBadge } from "./payment-badge";
 import { useInvoicePages, type InvoiceFilter } from "./use-invoice-pages";
@@ -104,10 +104,11 @@ function StatusCell({ row }: { row: InvoiceListRow }) {
 export function InvoiceList() {
   const me = useMe();
   const delivery = useInvoiceDelivery();
-  const today = useToday();
+  const phone = usePhoneLayout();
   const overdue = useOverdueInvoices();
   const toast = useToast();
-  const listRef = useRef<HTMLElement>(null);
+  const panelId = useId();
+  const scopeBeforeOverdue = useRef<Scope | null>(null);
   const customers = useApi(() => listCustomers(true), "invoice-filter-customers");
 
   const [scope, setScope] = useState<Scope>("month");
@@ -120,6 +121,7 @@ export function InvoiceList() {
   const [voiding, setVoiding] = useState<InvoiceListRow | null>(null);
   const [marking, setMarking] = useState<InvoiceListRow | null>(null);
   const [unmarking, setUnmarking] = useState<InvoiceListRow | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setTerm(search.trim()), SEARCH_DELAY_MS);
@@ -140,6 +142,9 @@ export function InvoiceList() {
 
   const pages = useInvoicePages(filter);
   const filtered = scope === "month" || customerId !== ALL_CUSTOMERS || status !== "all" || term !== "";
+  const overdueCount = overdue.rows?.length ?? 0;
+  const activeCount = [scope !== "month", customerId !== ALL_CUSTOMERS, status !== "all", sort !== "date_desc"].filter(Boolean).length;
+  const monthNavigator = scope === "month" && <MonthNavigator compact={phone} value={month} onChange={setMonth} />;
 
   const customerOptions = useMemo(
     () => [
@@ -150,7 +155,7 @@ export function InvoiceList() {
   );
 
   const columns: DataColumn<InvoiceListRow>[] = [
-    { id: "number", header: "No. Invoice", phone: "primary", className: TIGHT, cell: (row) => <span className="font-bold whitespace-nowrap">{row.number}</span> },
+    { id: "number", header: "No. Invoice", phone: "primary", className: TIGHT, cell: (row) => <span className="font-bold [overflow-wrap:anywhere] md:whitespace-nowrap">{row.number}</span> },
     { id: "date", header: "Tanggal", phone: "subAmount", className: TIGHT, sortValue: (row) => row.invoice_date, cell: (row) => formatDate(row.invoice_date) },
     { id: "due", header: "Jatuh tempo", phone: "subAmount", className: TIGHT, cell: (row) => formatDate(row.due_date) },
     { id: "customer", header: "Customer", phone: "secondary", className: TIGHT, cell: (row) => <span className="[overflow-wrap:anywhere]">{row.customer_name}</span> },
@@ -167,14 +172,30 @@ export function InvoiceList() {
     if (next === "overdue" || next === "unpaid") setScope("all");
   }
 
-  function showAllOverdue() {
+  // The chip counts every overdue invoice, so applying it also clears what would hide some of them.
+  function toggleOverdue() {
+    if (status === "overdue") {
+      setStatus("all");
+      if (scopeBeforeOverdue.current) setScope(scopeBeforeOverdue.current);
+      scopeBeforeOverdue.current = null;
+      return;
+    }
+    scopeBeforeOverdue.current = scope;
     setStatus("overdue");
     setScope("all");
     setCustomerId(ALL_CUSTOMERS);
     setSearch("");
     setTerm("");
-    listRef.current?.focus({ preventScroll: true });
-    listRef.current?.scrollIntoView({ block: "start" });
+  }
+
+  // Under a status filter a changed invoice may no longer belong in the list, so it drops out instead of staying with a new status.
+  function applyRow(invoice: Invoice) {
+    const row = toRow(invoice);
+    const wanted = filter.status;
+    const stays = !wanted || row.payment_status === wanted || (wanted === "unpaid" && row.payment_status === "overdue");
+    if (stays) pages.replaceRow(row);
+    else pages.removeRow(row.id);
+    overdue.reload();
   }
 
   function reloadBoth() {
@@ -197,57 +218,77 @@ export function InvoiceList() {
       {delivery.status}
 
       {overdue.error && <ErrorBanner error={overdue.error} onRetry={overdue.reload} />}
-      {overdue.rows && overdue.rows.length > 0 && (
-        <OverdueSection rows={overdue.rows} today={today} delivery={delivery} onMarkPaid={setMarking} onShowAll={showAllOverdue} />
-      )}
 
-      <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-[16px]">
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-          <SegmentedControl
-            legend="Periode"
-            showLegend
-            value={scope}
-            onChange={setScope}
-            options={[
-              { value: "month", label: "Per bulan" },
-              { value: "all", label: "Semua" },
-            ]}
-          />
-          {scope === "month" && <MonthNavigator value={month} onChange={setMonth} />}
+      <div className="flex flex-col gap-3">
+        <SearchField label="Cari invoice" placeholder="No. invoice atau nama customer" value={search} onChange={setSearch} className="md:max-w-xl [&>input]:md:w-auto [&>input]:md:flex-1" />
+        {phone && monthNavigator}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={SlidersHorizontal}
+            aria-expanded={panelOpen}
+            aria-controls={panelId}
+            onClick={() => setPanelOpen((open) => !open)}
+            className="md:hidden"
+          >
+            {activeCount > 0 ? `Saring (${activeCount} aktif)` : "Saring"}
+          </Button>
+          {(overdueCount > 0 || status === "overdue") && (
+            <Button variant={status === "overdue" ? "primary" : "secondary"} size="sm" icon={TriangleAlert} aria-pressed={status === "overdue"} onClick={toggleOverdue}>
+              {`Overdue (${overdueCount})`}
+            </Button>
+          )}
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <Combobox
-            label="Customer"
-            options={customerOptions}
-            value={customerId}
-            onChange={setCustomerId}
-            placeholder="Semua customer"
-            emptyText="Customer tidak ditemukan"
-          />
-          <Select label="Status" value={status} onChange={(event) => changeStatus(event.currentTarget.value as StatusChoice)}>
-            {STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-          <Select label="Urutkan" value={sort} onChange={(event) => setSort(event.currentTarget.value as InvoiceSort)}>
-            {SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        </div>
-        <SearchField label="Cari invoice" placeholder="No. invoice atau nama customer" value={search} onChange={setSearch} className="md:max-w-xl [&>input]:sm:w-auto [&>input]:sm:flex-1" />
         {scope === "all" && (status === "overdue" || status === "unpaid") && (
           <p role="status" className="text-base text-ink-soft">
             Menampilkan semua bulan.
           </p>
         )}
+        <div id={panelId} className={cn("flex-col gap-3 rounded-card border border-line bg-surface p-3 md:flex md:p-[16px]", panelOpen ? "flex" : "hidden")}>
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+            <SegmentedControl
+              legend="Periode"
+              showLegend
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: "month", label: "Per bulan" },
+                { value: "all", label: "Semua" },
+              ]}
+            />
+            {!phone && monthNavigator}
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <Combobox
+              label="Customer"
+              options={customerOptions}
+              value={customerId}
+              onChange={setCustomerId}
+              placeholder="Semua customer"
+              emptyText="Customer tidak ditemukan"
+            />
+            <Select label="Status" value={status} onChange={(event) => changeStatus(event.currentTarget.value as StatusChoice)}>
+              {STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+            <div className="max-md:col-span-2">
+              <Select label="Urutkan" value={sort} onChange={(event) => setSort(event.currentTarget.value as InvoiceSort)}>
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <section aria-label="Daftar invoice" ref={listRef} tabIndex={-1} className="flex scroll-mt-[calc(var(--shell-top,0px)+0.5rem)] flex-col gap-4 outline-none">
+      <section aria-label="Daftar invoice" className="flex flex-col gap-4">
         {pages.error ? (
           <ErrorBanner error={pages.error} onRetry={pages.reload} />
         ) : (
@@ -293,8 +334,7 @@ export function InvoiceList() {
         onClose={() => setVoiding(null)}
         onConflict={reloadBoth}
         onVoided={(invoice) => {
-          pages.replaceRow(toRow(invoice));
-          overdue.reload();
+          applyRow(invoice);
           setVoiding(null);
           toast.success(`Invoice ${invoice.number} dibatalkan.`);
         }}
@@ -306,8 +346,7 @@ export function InvoiceList() {
         onClose={() => setMarking(null)}
         onConflict={reloadBoth}
         onDone={(invoice) => {
-          pages.replaceRow(toRow(invoice));
-          overdue.reload();
+          applyRow(invoice);
           setMarking(null);
           toast.success(`${invoice.number} ditandai lunas.`);
         }}
@@ -318,8 +357,7 @@ export function InvoiceList() {
         onClose={() => setUnmarking(null)}
         onConflict={reloadBoth}
         onDone={(invoice) => {
-          pages.replaceRow(toRow(invoice));
-          overdue.reload();
+          applyRow(invoice);
           setUnmarking(null);
           toast.success(`${invoice.number} kembali jadi ${PAYMENT_STATUS_LABEL[invoice.payment_status]}.`);
         }}

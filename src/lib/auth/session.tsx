@@ -4,6 +4,7 @@ import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 // Imported for its side effect: the install prompt event fires once, before most screens exist.
 import "@/lib/pwa-install";
+import { markCatalogFresh, markCatalogStale, subscribeCatalogChanges } from "@/lib/catalog-sync";
 import { getSupabase } from "@/lib/supabase/client";
 import { clearCachedContexts, readCachedContext, writeCachedContext } from "./context-cache";
 import { myContextSchema, type MyContext } from "./types";
@@ -39,6 +40,11 @@ async function fetchContext(): Promise<FetchResult> {
   }
 }
 
+// A refresh that changed nothing keeps the same object, so screens that depend on `me` do not re-render.
+function sameContext(a: MyContext, b: MyContext): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 /** Why the server ended the last session, so the login page can explain it. */
 export function readSignedOutReason(): "inactive" | null {
   try {
@@ -64,11 +70,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const userIdRef = useRef<string | null>(null);
 
   const loadContext = useCallback(async (userId: string) => {
+    markCatalogFresh();
     const result = await fetchContext();
     if (userIdRef.current !== userId) return;
     if (result.ok) {
       writeCachedContext(result.me);
-      setMe(result.me);
+      setMe((current) => (current && sameContext(current, result.me) ? current : result.me));
       setMeStatus("ready");
       return;
     }
@@ -82,6 +89,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await getSupabase().auth.signOut({ scope: "local" });
       return;
     }
+    markCatalogStale();
     setMeStatus((current) => (current === "ready" ? current : "error"));
   }, []);
 
@@ -114,11 +122,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await loadContext(userId);
   }, [loadContext]);
 
-  useEffect(() => {
-    const onOnline = () => void refresh();
-    window.addEventListener("online", onOnline);
-    return () => window.removeEventListener("online", onOnline);
-  }, [refresh]);
+  useEffect(() => subscribeCatalogChanges(() => void refresh()), [refresh]);
 
   const value = useMemo<SessionValue>(
     () => ({ status, session, me, meStatus, refresh }),

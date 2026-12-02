@@ -71,20 +71,21 @@ export function ConfirmDialog({
         "max-h-[calc(100dvh-32px)] backdrop:bg-ink/60",
       )}
     >
-      <div className="flex flex-col gap-3 p-[20px]">
-        <h2 id={titleId} className="text-xl font-bold text-ink">
+      <div className="flex flex-col gap-2 p-[16px] sm:p-[24px]">
+        <h2 id={titleId} className="text-xl font-bold leading-tight text-ink">
           {title}
         </h2>
         <div id={bodyId} className="text-base text-ink">
           {children}
         </div>
-        <div className="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto">
-          <Button ref={dismissRef} variant="secondary" disabled={loading} onClick={onDismiss}>
+        <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>*]:w-full sm:[&>*]:w-auto">
+          <Button ref={dismissRef} variant="secondary" size="touch" disabled={loading} onClick={onDismiss}>
             {dismissLabel}
           </Button>
           <Button
             ref={confirmRef}
             variant={variant === "danger" ? "danger" : "primary"}
+            size="touch"
             loading={loading}
             loadingLabel={loadingLabel}
             onClick={onConfirm}

@@ -54,6 +54,7 @@ export function createOutflow(payload: CreateOutflowPayload): Promise<ApiResult<
     p_note: payload.note ?? null,
     p_is_in_out: payload.is_in_out ?? false,
     p_employee_id: payload.employee_id ?? null,
+    p_item_id: payload.item_id ?? null,
   });
 }
 
@@ -93,6 +94,7 @@ export function updateOutflow(payload: UpdateOutflowPayload): Promise<ApiResult<
     p_note: payload.note ?? null,
     p_is_in_out: payload.is_in_out ?? false,
     p_employee_id: payload.employee_id ?? null,
+    p_item_id: payload.item_id ?? null,
   });
 }
 

@@ -14,6 +14,7 @@ const FIELD_LABEL: Record<string, string> = {
   destination_account_id: "Kas tujuan",
   category_id: "Kategori",
   subcategory_id: "Rincian",
+  item_id: "Nama barang",
   employee_id: "Untuk karyawan",
   is_in_out: "Transaksi In-Out",
 };
@@ -26,6 +27,10 @@ function show(key: string, value: unknown, reference: ReferenceData | null): str
   if (key.endsWith("account_id")) return reference?.accounts.find((account) => account.id === value)?.name ?? "kas lain";
   if (key === "category_id") return reference?.categories.find((category) => category.id === value)?.name ?? "kategori lain";
   if (key === "employee_id") return reference?.employees?.find((employee) => employee.id === value)?.name ?? "karyawan lain";
+  if (key === "item_id") {
+    const found = reference?.categories.flatMap((category) => category.subcategories).flatMap((sub) => sub.items ?? []).find((item) => item.id === value);
+    return found?.name ?? "barang lain";
+  }
   if (key === "subcategory_id") {
     const found = reference?.categories.flatMap((category) => category.subcategories).find((sub) => sub.id === value);
     return found?.name ?? "rincian lain";

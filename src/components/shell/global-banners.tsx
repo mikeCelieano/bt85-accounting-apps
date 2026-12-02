@@ -89,7 +89,7 @@ export function useGlobalBanner(id: string, banner: GlobalBannerData | null): vo
 }
 
 /** Reminders wait their turn: only the first one shows, the next appears once it goes away. Everything else always shows. */
-const REMINDER_IDS = new Set(["password", "update", "install"]);
+const REMINDER_IDS = new Set(["password", "update"]);
 
 export function GlobalBannersRegion() {
   const list = useContext(ListContext);
@@ -97,7 +97,7 @@ export function GlobalBannersRegion() {
   const banners = list.filter((banner) => !REMINDER_IDS.has(banner.id) || banner === firstReminder);
   if (banners.length === 0) return null;
   return (
-    <div className="mb-3 flex flex-col gap-1.5 sm:mb-4 sm:gap-3">
+    <div className="mb-2 flex flex-col gap-1.5 sm:mb-4 sm:gap-3">
       {banners.map(({ id, tone, title, body, action, dismiss }) => (
         <Banner key={id} compact tone={tone} title={title} action={action} dismiss={dismiss}>
           {body}

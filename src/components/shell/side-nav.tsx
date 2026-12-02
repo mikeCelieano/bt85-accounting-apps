@@ -13,7 +13,7 @@ export function SideNav({ me }: { me: MyContext }) {
 
   return (
     <aside data-surface="dark" className={cn("fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-nav text-nav-ink", !sidebarHidden && "lg:flex")}>
-      <div className="px-5 pb-1 pt-5">
+      <div className="px-5 pb-1 pt-4">
         <BrandTitle me={me} />
         <p className="text-base text-nav-muted">Buku kas kios</p>
       </div>
@@ -22,7 +22,7 @@ export function SideNav({ me }: { me: MyContext }) {
           type="button"
           id={HIDE_SIDEBAR_ID}
           onClick={() => setSidebarHidden(true)}
-          className="inline-flex min-h-target w-full items-center gap-3 rounded-control px-3 text-base font-semibold text-nav-ink transition-colors duration-150 hover:bg-nav-hover"
+          className="hit-area inline-flex min-h-control w-full items-center gap-3 rounded-control px-3 text-base font-semibold text-nav-ink transition-colors duration-150 hover:bg-nav-hover"
         >
           <PanelLeftClose aria-hidden className="size-5 shrink-0" />
           Sembunyikan menu

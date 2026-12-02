@@ -24,9 +24,9 @@ export type StatTileProps = {
 export function StatTile({ label, amount, value, tone = "neutral", hint, size = "md" }: StatTileProps) {
   const shown = amount !== undefined ? formatIDR(amount) : value;
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 px-[16px] py-[10px]">
-      <dt className="text-base font-semibold text-ink-soft">{label}</dt>
-      <dd className={cn("font-bold tabular-nums [overflow-wrap:anywhere]", size === "lg" ? "text-2xl" : "text-xl", TONE[tone])}>{shown}</dd>
+    <div className="flex min-w-0 flex-col px-3 py-2">
+      <dt className="text-base text-ink-soft">{label}</dt>
+      <dd className={cn("font-bold tabular-nums [overflow-wrap:anywhere]", size === "lg" ? "text-2xl" : "text-lg", TONE[tone])}>{shown}</dd>
       {hint && <dd className="text-base text-ink-soft">{hint}</dd>}
     </div>
   );
@@ -35,15 +35,14 @@ export function StatTile({ label, amount, value, tone = "neutral", hint, size = 
 /** Labelled figures in one bordered strip with hairline dividers; give it `StatTile` children. */
 export function SummaryStrip({ children, label, className }: { children: ReactNode; label?: string; className?: string }) {
   return (
-    <dl
-      aria-label={label}
-      className={cn(
-        "grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-px overflow-hidden rounded-card border border-line bg-line",
-        "[&>div]:bg-surface",
-        className,
-      )}
-    >
-      {children}
-    </dl>
+    // The inner grid is pulled 1px past the box and clipped, so each tile's own right and bottom hairline shows only between tiles.
+    <div className={cn("overflow-hidden rounded-card border border-line bg-surface", className)}>
+      <dl
+        aria-label={label}
+        className="-mb-px -mr-px grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] [&>div]:border-b [&>div]:border-r [&>div]:border-line"
+      >
+        {children}
+      </dl>
+    </div>
   );
 }

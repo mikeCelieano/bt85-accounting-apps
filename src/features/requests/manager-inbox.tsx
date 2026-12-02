@@ -2,12 +2,12 @@
 
 import { Check, X } from "lucide-react";
 import { useState } from "react";
-import { Badge, Banner, Button, ConfirmDialog, EmptyState, SegmentedControl, SkeletonList, TextArea, useToast } from "@/components/ui";
+import { Banner, Button, ConfirmDialog, EmptyState, SegmentedControl, SkeletonList, TextArea, useToast } from "@/components/ui";
 import { decideChangeRequest, listChangeRequests, messageFor, type ApiErrorKey, type ChangeRequestListRow } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { ErrorBanner, Section, type Notice } from "@/features/manager/ui";
+import { ErrorBanner, type Notice } from "@/features/manager/ui";
 import { useApi } from "@/features/manager/use-api";
-import { BeforeAfter, CreateDetails, Decision, EntrySummary, Requested, RequestMeta, requestTitle, STATUS_CHIP, useNames, type Names } from "./request-parts";
+import { BeforeAfter, CreateDetails, Decision, EntrySummary, Requested, RequestCard, RequestMeta, useNames, type Names } from "./request-parts";
 
 type Tab = "pending" | "decided";
 type Dialog = { action: "approve" | "reject"; request: ChangeRequestListRow } | null;
@@ -15,11 +15,10 @@ type Dialog = { action: "approve" | "reject"; request: ChangeRequestListRow } | 
 const NOTE_MAX = 500;
 
 function Card({ request, names, onDecide }: { request: ChangeRequestListRow; names: Names; onDecide?: (action: "approve" | "reject") => void }) {
-  const chip = STATUS_CHIP[request.status];
   const creating = request.request_type === "create";
   return (
     <li>
-      <Section title={requestTitle(request, "manager")} actions={<Badge tone={chip.tone}>{chip.label}</Badge>}>
+      <RequestCard request={request} audience="manager">
         <div className="flex flex-col gap-3">
           {creating ? <CreateDetails request={request} /> : <EntrySummary request={request} />}
           <RequestMeta request={request} />
@@ -36,7 +35,7 @@ function Card({ request, names, onDecide }: { request: ChangeRequestListRow; nam
             </div>
           )}
         </div>
-      </Section>
+      </RequestCard>
     </li>
   );
 }
