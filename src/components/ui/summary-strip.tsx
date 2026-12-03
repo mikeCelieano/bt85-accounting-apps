@@ -32,14 +32,25 @@ export function StatTile({ label, amount, value, tone = "neutral", hint, size = 
   );
 }
 
-/** Labelled figures in one bordered strip with hairline dividers; give it `StatTile` children. */
-export function SummaryStrip({ children, label, className }: { children: ReactNode; label?: string; className?: string }) {
+const ONE_ROW = {
+  2: "grid-cols-1 @min-[36rem]:grid-cols-2",
+  3: "grid-cols-1 @min-[54rem]:grid-cols-3",
+} as const;
+
+/**
+ * Labelled figures in one bordered strip with hairline dividers; give it `StatTile` children.
+ * `wideTiles` (the tile count) keeps big-figure tiles at least 18rem wide: all in one row, or one per line, never a half-empty row.
+ */
+export function SummaryStrip({ children, label, className, wideTiles }: { children: ReactNode; label?: string; className?: string; wideTiles?: 2 | 3 }) {
   return (
     // The inner grid is pulled 1px past the box and clipped, so each tile's own right and bottom hairline shows only between tiles.
-    <div className={cn("overflow-hidden rounded-card border border-line bg-surface", className)}>
+    <div className={cn("overflow-hidden rounded-card border border-line bg-surface", wideTiles && "@container", className)}>
       <dl
         aria-label={label}
-        className="-mb-px -mr-px grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] [&>div]:border-b [&>div]:border-r [&>div]:border-line"
+        className={cn(
+          "-mb-px -mr-px grid [&>div]:border-b [&>div]:border-r [&>div]:border-line",
+          wideTiles ? ONE_ROW[wideTiles] : "grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))]",
+        )}
       >
         {children}
       </dl>

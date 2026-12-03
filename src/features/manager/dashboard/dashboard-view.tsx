@@ -40,8 +40,9 @@ function KpiTile({
   margin?: { label: string; now: number | null; before: number | null };
 }) {
   return (
-    <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 px-3 py-2">
-      <dt className="text-base text-ink-soft">
+    // The change sits beside the label only when both fit; in a narrower tile it goes under the amount.
+    <div className="@container grid min-w-0 grid-cols-[minmax(min-content,1fr)_auto] content-start items-baseline gap-x-3 px-3 py-2">
+      <dt className="col-start-1 row-start-1 text-base text-ink-soft">
         {label}
         {current < 0 && (
           <>
@@ -50,12 +51,12 @@ function KpiTile({
           </>
         )}
       </dt>
-      <dd className="order-3 col-span-2 text-2xl font-bold tabular-nums text-ink [overflow-wrap:anywhere]">{formatIDR(current)}</dd>
-      <dd className="order-2 text-right">
-        <ChangeNote current={current} previous={previous} goodWhenUp={goodWhenUp} className="justify-end" />
+      <dd className="col-span-2 row-start-2 text-2xl font-bold tabular-nums text-ink [overflow-wrap:anywhere]">{formatIDR(current)}</dd>
+      <dd className="col-span-2 row-start-3 @min-[20rem]:col-span-1 @min-[20rem]:col-start-2 @min-[20rem]:row-start-1 @min-[20rem]:text-right">
+        <ChangeNote current={current} previous={previous} goodWhenUp={goodWhenUp} className="@min-[20rem]:justify-end" />
       </dd>
       {margin && margin.now !== null && (
-        <dd className="order-4 col-span-2 text-base text-ink-soft">
+        <dd className="col-span-2 row-start-4 text-base text-ink-soft">
           {margin.label}: <span className="font-bold">{percent(margin.now)}%</span>
           {margin.before !== null && ` (sebelumnya ${percent(margin.before)}%)`}
         </dd>
@@ -239,7 +240,7 @@ export function DashboardView() {
               <EmptyState title="Belum ada catatan pada periode ini" description="Pilih periode lain, atau catat pemasukan dan pengeluaran dari halaman kas." />
             ) : (
               <>
-                <SummaryStrip label="Angka utama">
+                <SummaryStrip label="Angka utama" wideTiles={3}>
                   <KpiTile label="Pendapatan" current={k.revenue} previous={p.revenue} goodWhenUp />
                   <KpiTile
                     label="Laba Kotor"
@@ -256,7 +257,7 @@ export function DashboardView() {
                     margin={{ label: "Margin Laba Bersih", now: netMargin(k), before: netMargin(p) }}
                   />
                 </SummaryStrip>
-                <SummaryStrip label="Pengeluaran utama">
+                <SummaryStrip label="Pengeluaran utama" wideTiles={2}>
                   <KpiTile label="HPP (Pembelian)" current={k.cogs} previous={p.cogs} goodWhenUp={false} />
                   <KpiTile label="Biaya Operasional" current={k.opex} previous={p.opex} goodWhenUp={false} />
                 </SummaryStrip>
