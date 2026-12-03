@@ -51,8 +51,10 @@ export function addTable(workbook: Workbook, name: string, columns: Column[], ro
   return sheet;
 }
 
-/** `formats` overrides the column number format for single cells, by cell index. */
-export type SheetRow = { values: unknown[]; emphasis?: boolean; formats?: (string | undefined)[] };
+/** `formats` overrides the column number format for single cells, by cell index. `detail` marks a breakdown line of the row above it. */
+export type SheetRow = { values: unknown[]; emphasis?: boolean; detail?: boolean; formats?: (string | undefined)[] };
+
+const DETAIL_INK = "FF4B5567";
 
 /** A sheet that starts with a title and a few lines of context; the panes freeze below the column headers. */
 export function addReportSheet(
@@ -74,6 +76,10 @@ export function addReportSheet(
     row.formats?.forEach((format, index) => {
       if (format) added.getCell(index + 1).numFmt = format;
     });
+    if (row.detail) {
+      added.font = { color: { argb: DETAIL_INK } };
+      added.getCell(1).alignment = { ...added.getCell(1).alignment, indent: 1 };
+    }
     if (row.emphasis) {
       added.font = { bold: true };
       added.eachCell((cell) => {

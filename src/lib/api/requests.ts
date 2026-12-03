@@ -25,9 +25,14 @@ export function submitChangeRequest(payload: SubmitChangeRequestPayload): Promis
     p_entry_kind: payload.entry_kind,
     p_entry_id: payload.request_type === "create" ? null : (payload.entry_id ?? null),
     p_request_type: payload.request_type,
-    p_proposed_changes: payload.request_type === "void" ? null : (payload.proposed_changes ?? null),
+    p_proposed_changes: payload.request_type === "void" ? null : dropEmptyLines(payload.proposed_changes ?? null),
     p_reason: payload.reason,
   });
+}
+
+/** The server reads a missing `lines` as "keep" and null as "back to one item"; callers say the latter with `[]`. */
+function dropEmptyLines(changes: ProposedChanges | null): ProposedChanges | null {
+  return changes && Array.isArray(changes.lines) && changes.lines.length === 0 ? { ...changes, lines: null } : changes;
 }
 
 /**
@@ -57,11 +62,15 @@ function canonicalProposal(kind: EntryKind, payload: ProposedEntry): ProposedCha
   const fields = { ...base, account_id: entry.account_id, category_id: entry.category_id, subcategory_id: entry.subcategory_id };
   if (kind !== "outflow") return fields;
   const outflow = payload as CreateOutflowPayload;
+  const lines = outflow.lines ?? null;
+  const first = lines?.[0];
   return {
     ...fields,
+    ...(first ? { subcategory_id: first.subcategory_id } : {}),
     is_in_out: outflow.is_in_out ?? false,
-    employee_id: outflow.employee_id ?? null,
-    item_id: outflow.item_id ?? null,
+    employee_id: first ? null : (outflow.employee_id ?? null),
+    item_id: first ? (first.item_id ?? null) : (outflow.item_id ?? null),
+    ...(first && lines ? { lines } : {}),
   };
 }
 

@@ -4,15 +4,16 @@ import { useMemo, useRef, useState } from "react";
 import { Button, FormDialog } from "@/components/ui";
 import type { EntryListRow, ReferenceData } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { useDropLinesConfirm } from "./drop-lines-confirm";
 import { updateEntry } from "./entry-api";
 import { EntryFields, focusField } from "./entry-fields";
 import {
   firstInvalid,
   proposedChanges,
+  settleValues,
   toPayload,
   validate,
   valuesFromEntry,
-  withDefaultItem,
   withEntryItem,
   withoutErrors,
   type DateRules,
@@ -45,13 +46,14 @@ export function EditEntryDialog({ open, row, reference: loaded, today, onClose, 
   const [error, setError] = useState<{ message: string; conflict: boolean } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
+  const drop = useDropLinesConfirm();
 
-  const effective = useMemo(() => withDefaultItem(row.kind, values, reference), [row.kind, values, reference]);
+  const effective = useMemo(() => settleValues(row.kind, values, reference), [row.kind, values, reference]);
   const dirty = Object.keys(proposedChanges(row.kind, row, effective)).length > 0;
 
   const change = (patch: Partial<FormValues>) => {
     setValues((current) => ({ ...current, ...patch }));
-    setErrors((current) => withoutErrors(current, patch));
+    setErrors((current) => withoutErrors(current, patch, values));
   };
 
   const submit = async () => {
@@ -82,40 +84,45 @@ export function EditEntryDialog({ open, row, reference: loaded, today, onClose, 
   };
 
   return (
-    <FormDialog
-      open={open}
-      title="Ubah Catatan"
-      onClose={onClose}
-      onSubmit={submit}
-      dirty={dirty}
-      submitting={submitting}
-      error={
-        error && (
-          <div className="flex flex-col items-start gap-2">
-            <span>{error.message}</span>
-            {error.conflict && (
-              <Button variant="secondary" onClick={onReload}>
-                Muat ulang
-              </Button>
-            )}
-          </div>
-        )
-      }
-    >
-      <div ref={rootRef}>
-        <EntryFields
-          mode="edit"
-          kind={row.kind}
-          accountName={row.account_name}
-          values={values}
-          errors={errors}
-          onChange={change}
-          reference={reference}
-          rules={rules}
-          currentEmployee={row.employee_id && row.employee_name ? { id: row.employee_id, name: row.employee_name } : null}
-          disabled={submitting}
-        />
-      </div>
-    </FormDialog>
+    <>
+      <FormDialog
+        open={open}
+        title="Ubah Catatan"
+        onClose={onClose}
+        onSubmit={submit}
+        dirty={dirty}
+        submitting={submitting}
+        size={effective.lines.length > 0 ? "lg" : undefined}
+        error={
+          error && (
+            <div className="flex flex-col items-start gap-2">
+              <span>{error.message}</span>
+              {error.conflict && (
+                <Button variant="secondary" onClick={onReload}>
+                  Muat ulang
+                </Button>
+              )}
+            </div>
+          )
+        }
+      >
+        <div ref={rootRef}>
+          <EntryFields
+            mode="edit"
+            kind={row.kind}
+            accountName={row.account_name}
+            values={effective}
+            errors={errors}
+            onChange={change}
+            reference={reference}
+            rules={rules}
+            currentEmployee={row.employee_id && row.employee_name ? { id: row.employee_id, name: row.employee_name } : null}
+            onDropLines={drop.ask}
+            disabled={submitting}
+          />
+        </div>
+      </FormDialog>
+      {drop.dialog}
+    </>
   );
 }

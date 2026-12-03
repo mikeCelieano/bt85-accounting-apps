@@ -43,18 +43,29 @@ export function createInflow(payload: CreateInflowPayload): Promise<ApiResult<In
   });
 }
 
+/** With lines the entry takes the rincian and item of line 1 and keeps no employee. */
+function lineArgs(payload: CreateOutflowPayload) {
+  const lines = payload.lines ?? null;
+  const first = lines?.[0];
+  return {
+    p_subcategory_id: first ? first.subcategory_id : payload.subcategory_id,
+    p_employee_id: first ? null : (payload.employee_id ?? null),
+    p_item_id: first ? (first.item_id ?? null) : (payload.item_id ?? null),
+    p_lines: lines,
+  };
+}
+
+/** Resending the same `id` with the same lines returns the stored entry; the same `id` with other lines is `duplicate_id`. */
 export function createOutflow(payload: CreateOutflowPayload): Promise<ApiResult<OutflowRow>> {
   return callRpc<OutflowRow>("create_outflow", {
     p_id: payload.id,
     p_entry_date: payload.entry_date,
     p_account_id: payload.account_id,
     p_category_id: payload.category_id,
-    p_subcategory_id: payload.subcategory_id,
     p_amount: payload.amount,
     p_note: payload.note ?? null,
     p_is_in_out: payload.is_in_out ?? false,
-    p_employee_id: payload.employee_id ?? null,
-    p_item_id: payload.item_id ?? null,
+    ...lineArgs(payload),
   });
 }
 
@@ -89,12 +100,10 @@ export function updateOutflow(payload: UpdateOutflowPayload): Promise<ApiResult<
     p_entry_date: payload.entry_date,
     p_account_id: payload.account_id,
     p_category_id: payload.category_id,
-    p_subcategory_id: payload.subcategory_id,
     p_amount: payload.amount,
     p_note: payload.note ?? null,
     p_is_in_out: payload.is_in_out ?? false,
-    p_employee_id: payload.employee_id ?? null,
-    p_item_id: payload.item_id ?? null,
+    ...lineArgs(payload),
   });
 }
 

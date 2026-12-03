@@ -19,6 +19,8 @@ import { EntryHistory } from "./entry-history";
 import { Fact, FactList } from "./facts";
 import { REASON_MAX, withEntryItem } from "./form-model";
 import { DELETE_CONSEQUENCE, KIND_TONE, NEEDS_INTERNET } from "./labels";
+import { partsFromEntry } from "./line-model";
+import { LinesTable } from "./lines-table";
 import { entryRights } from "./permissions";
 import { useAsyncData } from "./use-async";
 import { useLayer } from "./use-layer";
@@ -30,7 +32,7 @@ function InOutOutflows({ row }: { row: EntryListRow }) {
   const rows = list.data?.ok ? list.data.data.rows.filter((item) => item.is_in_out) : [];
   return (
     <section aria-labelledby="pengeluaran-in-out" className="flex flex-col gap-2">
-      <h3 id="pengeluaran-in-out" className="text-lg font-bold text-ink">
+      <h3 id="pengeluaran-in-out" className="text-xl font-bold text-ink">
         Pengeluaran In-Out
       </h3>
       {list.loading ? (
@@ -55,6 +57,7 @@ function InOutOutflows({ row }: { row: EntryListRow }) {
 
 function EntryFacts({ row }: { row: EntryListRow }) {
   const transfer = row.kind === "transfer";
+  const parts = partsFromEntry(row.lines ?? []);
   const changed = row.version > 1 && row.updated_by_name && !row.is_in_out_total;
   return (
     <div className="flex flex-col gap-3">
@@ -69,14 +72,15 @@ function EntryFacts({ row }: { row: EntryListRow }) {
           <>
             <Fact label="Kas">{row.account_name}</Fact>
             <Fact label="Kategori">{row.category_name}</Fact>
-            <Fact label={row.category_code === "SALES_TO" ? "Nama sales" : "Rincian"}>{row.subcategory_name}</Fact>
-            {row.item_name && <Fact label="Nama barang">{row.item_name}</Fact>}
+            {parts.length === 0 && <Fact label={row.category_code === "SALES_TO" ? "Nama sales" : "Rincian"}>{row.subcategory_name}</Fact>}
+            {parts.length === 0 && row.item_name && <Fact label="Nama barang">{row.item_name}</Fact>}
             {row.employee_name && <Fact label="Untuk karyawan">{row.employee_name}</Fact>}
           </>
         )}
         {row.is_in_out && <Fact label="Transaksi In-Out">Ya</Fact>}
         {row.note && <Fact label="Deskripsi">{row.note}</Fact>}
       </FactList>
+      {parts.length > 0 && <LinesTable parts={parts} title="Rincian barang" total={row.amount} />}
       <p className="text-base text-ink-soft">
         {row.created_by_name && !row.is_in_out_total ? `Dicatat oleh ${row.created_by_name}, ${formatDateTime(row.created_at)}` : "Dihitung otomatis"}
       </p>

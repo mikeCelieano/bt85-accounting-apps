@@ -1,4 +1,5 @@
 import type { FullBackup } from "@/lib/api";
+import { todayWIB } from "@/lib/format";
 import { addTable, DATE_FORMAT, DATE_TIME_FORMAT, dayCell, IDR_FORMAT, momentCell, newWorkbook, toBlob, type Column } from "./excel";
 
 const LABELS: Record<string, string> = {
@@ -101,6 +102,17 @@ const LABELS: Record<string, string> = {
   paid_at: "Ditandai lunas",
   paid_by: "Ditandai lunas oleh (ID)",
   paid_by_name: "Ditandai lunas oleh",
+  outflow_id: "ID catatan",
+  line_no: "No. urut",
+  account_name: "Kas",
+  subcategory_name: "Rincian",
+  item_name: "Nama barang",
+  sales_subcategory_id: "ID nama sales",
+  sales_name: "Nama di Sales TO",
+  incentive_rate: "Insentif (%)",
+  employee_name: "Karyawan",
+  rate: "Rate (%)",
+  effective_from: "Berlaku sejak",
 };
 
 // Entry sheets say "dihapus"; invoice sheets keep "dibatalkan" for the same columns.
@@ -118,12 +130,51 @@ const VALUE_LABELS: Record<string, string> = { active: "Aktif", void: "Dibatalka
 const MOMENT_KEYS = new Set([
   "created_at", "updated_at", "sort_at", "voided_at", "password_changed_at", "requested_at", "decided_at", "changed_at", "paid_at", "deleted_at",
 ]);
-const DAY_KEYS = new Set(["entry_date", "invoice_date", "due_date", "paid_on"]);
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_KEYS = new Set(["entry_date", "invoice_date", "due_date", "paid_on", "effective_from"]);
 
 type Sheet = { name: string; rows: Record<string, unknown>[]; keys: string[]; labels?: Record<string, string> };
 
+/** The rate in force on the day of the backup: the latest one that has started, the first rate (no date) counting from the beginning. */
+function currentRates(backup: FullBackup): Map<string, number> {
+  const today = todayWIB(new Date(backup.generated_at));
+  const latest = new Map<string, { since: string; rate: number }>();
+  for (const row of backup.employee_incentive_rates) {
+    const since = row.effective_from ?? "";
+    if (since > today) continue;
+    const known = latest.get(row.employee_id);
+    if (!known || since >= known.since) latest.set(row.employee_id, { since, rate: row.rate });
+  }
+  return new Map([...latest].map(([employeeId, { rate }]) => [employeeId, rate]));
+}
+
+function lineRows(backup: FullBackup): Record<string, unknown>[] {
+  const outflows = new Map(backup.outflows.map((outflow) => [outflow.id, outflow]));
+  const accounts = new Map(backup.accounts.map((account) => [account.id, account.name]));
+  const subcategories = new Map(backup.subcategories.map((sub) => [sub.id, sub.name]));
+  const items = new Map(backup.items.map((item) => [item.id, item.name]));
+  const rows = backup.outflow_lines.flatMap((line) => {
+    const outflow = outflows.get(line.outflow_id);
+    if (!outflow) return [];
+    const order = `${outflow.entry_date} ${outflow.sort_at} ${outflow.id} ${String(line.line_no).padStart(2, "0")}`;
+    const row = {
+      ...line,
+      entry_date: outflow.entry_date,
+      account_name: accounts.get(outflow.account_id),
+      subcategory_name: subcategories.get(line.subcategory_id),
+      item_name: items.get(line.item_id),
+      voided_at: outflow.voided_at,
+    };
+    return [{ order, row }];
+  });
+  return rows.sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0)).map(({ row }) => row);
+}
+
 function sheets(backup: FullBackup): Sheet[] {
   const names = new Map(backup.profiles.map((profile) => [profile.user_id, profile.name]));
+  const employeeNames = new Map(backup.employees.map((employee) => [employee.id, employee.name]));
+  const salesNames = new Map(backup.subcategories.map((sub) => [sub.id, sub.name]));
+  const rates = currentRates(backup);
   return [
     { name: "Pengguna", rows: backup.profiles, keys: ["user_id", "username", "name", "phone_number", "email", "role", "note", "is_active", "signs_invoices", "password_changed_at", "created_at", "created_by", "updated_at", "updated_by", "deleted_at", "deleted_by", "version"] },
     { name: "Kas", rows: backup.accounts, keys: ["id", "name", "opening_balance", "is_default", "is_active", "sort_order", "created_at", "created_by", "updated_at", "updated_by", "version"] },
@@ -133,8 +184,23 @@ function sheets(backup: FullBackup): Sheet[] {
     { name: "Barang", rows: backup.items, keys: ["id", "subcategory_id", "name", "code", "is_system", "is_active", "sort_order", "created_at", "created_by", "updated_at", "updated_by", "version"] },
     { name: "Pemasukan", labels: ENTRY_LABELS, rows: backup.inflows, keys: ["id", "entry_date", "account_id", "category_id", "subcategory_id", "amount", "note", "is_in_out_total", "sort_at", "voided_at", "voided_by", "void_reason", "created_at", "created_by", "updated_at", "updated_by", "version"] },
     { name: "Pengeluaran", labels: ENTRY_LABELS, rows: backup.outflows, keys: ["id", "entry_date", "account_id", "category_id", "subcategory_id", "employee_id", "item_id", "amount", "note", "is_in_out", "sort_at", "voided_at", "voided_by", "void_reason", "created_at", "created_by", "updated_at", "updated_by", "version"] },
+    { name: "Rincian barang", labels: { ...ENTRY_LABELS, id: "ID baris", amount: "Nominal" }, rows: lineRows(backup), keys: ["entry_date", "account_name", "subcategory_name", "item_name", "amount", "outflow_id", "line_no", "subcategory_id", "item_id", "voided_at", "id", "created_at", "created_by", "updated_at", "updated_by", "version"] },
     { name: "Transfer", labels: ENTRY_LABELS, rows: backup.transfers, keys: ["id", "entry_date", "source_account_id", "destination_account_id", "amount", "note", "sort_at", "voided_at", "voided_by", "void_reason", "created_at", "created_by", "updated_at", "updated_by", "version"] },
-    { name: "Karyawan", rows: backup.employees, keys: ["id", "name", "note", "profile_id", "is_active", "created_at", "created_by", "updated_at", "updated_by", "version"] },
+    {
+      name: "Karyawan",
+      rows: backup.employees.map((employee) => ({
+        ...employee,
+        sales_name: employee.sales_subcategory_id ? salesNames.get(employee.sales_subcategory_id) : null,
+        incentive_rate: rates.get(employee.id) ?? null,
+      })),
+      keys: ["id", "name", "note", "profile_id", "sales_name", "incentive_rate", "sales_subcategory_id", "is_active", "created_at", "created_by", "updated_at", "updated_by", "version"],
+    },
+    {
+      name: "Riwayat insentif",
+      rows: backup.employee_incentive_rates.map((row) => ({ ...row, employee_name: employeeNames.get(row.employee_id), effective_from: row.effective_from ?? "Sejak awal" })),
+      labels: { id: "ID rate" },
+      keys: ["employee_name", "rate", "effective_from", "employee_id", "id", "created_at", "created_by", "updated_at", "updated_by", "version"],
+    },
     { name: "Customer", rows: backup.customers, keys: ["id", "name", "address", "phone", "note", "is_active", "created_at", "created_by", "updated_at", "updated_by", "version"] },
     { name: "Invoice", rows: backup.invoices.map((invoice) => ({ ...invoice, paid_by_name: invoice.paid_by ? names.get(invoice.paid_by) : null })), keys: ["id", "number", "invoice_date", "due_date", "customer_id", "customer_name", "customer_address", "customer_phone", "company_name", "company_address", "company_phone", "signed_by", "signer_name", "discount_enabled", "discount_type", "discount_percent", "discount_input", "tax_enabled", "tax_rate", "shipping_enabled", "shipping_amount", "note", "subtotal", "discount_amount", "tax_base", "tax_amount", "grand_total", "status", "paid_on", "paid_at", "paid_by_name", "paid_by", "voided_at", "voided_by", "void_reason", "created_at", "created_by", "updated_at", "updated_by", "version"] },
     { name: "Barang Invoice", rows: backup.invoice_items, keys: ["invoice_id", "position", "description", "unit", "quantity", "unit_price", "line_total", "created_at", "created_by", "updated_at", "updated_by", "version"] },
@@ -150,7 +216,7 @@ function cell(key: string, value: unknown): unknown {
   if (typeof value === "boolean") return value ? "Ya" : "Tidak";
   if (typeof value === "string" && (key === "status" || key === "discount_type") && VALUE_LABELS[value]) return VALUE_LABELS[value];
   if (typeof value === "string" && MOMENT_KEYS.has(key)) return momentCell(value);
-  if (typeof value === "string" && DAY_KEYS.has(key)) return dayCell(value);
+  if (typeof value === "string" && DAY_KEYS.has(key) && ISO_DAY.test(value)) return dayCell(value);
   return value;
 }
 

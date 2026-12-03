@@ -13,6 +13,7 @@ import {
 } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { formatDateSafe, formatIDR, formatTimeSafe } from "@/lib/format";
+import { useDropLinesConfirm } from "./drop-lines-confirm";
 import { createEntry, proposeByKind } from "./entry-api";
 import { EntryFields, focusField } from "./entry-fields";
 import {
@@ -21,17 +22,18 @@ import {
   needsProposal,
   REASON_MAX,
   soleDestination,
+  settleValues,
   summaryNames,
   toPayload,
   validate,
   valuesFromOutbox,
-  withDefaultItem,
   withoutErrors,
   type DateRules,
   type FormErrors,
   type FormValues,
 } from "./form-model";
 import { KIND_LABEL, NEEDS_INTERNET } from "./labels";
+import { sameLines } from "./line-model";
 import type { Loaded } from "./reference-data";
 import type { AsyncData } from "./use-async";
 
@@ -59,7 +61,7 @@ function similarQuery(kind: EntryKind, values: FormValues): SimilarEntryQuery {
 }
 
 function sameValues(a: FormValues, b: FormValues): boolean {
-  return (Object.keys(a) as (keyof FormValues)[]).every((key) => a[key] === b[key]);
+  return (Object.keys(a) as (keyof FormValues)[]).every((key) => (key === "lines" ? sameLines(a.lines, b.lines) : a[key] === b[key]));
 }
 
 type Props = {
@@ -100,6 +102,7 @@ export function EntryDialog({ open, kind: initialKind, accountId, accountName, t
   const [similar, setSimilar] = useState<EntryListRow | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
+  const drop = useDropLinesConfirm();
 
   const proposal = needsProposal(me.role, values.date, today);
   const dirty = !sameValues(values, initial.values) || reason !== "";
@@ -107,12 +110,12 @@ export function EntryDialog({ open, kind: initialKind, accountId, accountName, t
   const effective = useMemo<FormValues>(() => {
     if (!loaded) return values;
     const filled = kind === "transfer" && !values.destinationId ? { ...values, destinationId: soleDestination(loaded, values.accountId) } : values;
-    return withDefaultItem(kind, filled, loaded);
+    return settleValues(kind, filled, loaded);
   }, [kind, loaded, values]);
 
   const change = (patch: Partial<FormValues>) => {
     setValues((current) => ({ ...current, ...patch }));
-    setErrors((current) => withoutErrors(current, patch));
+    setErrors((current) => withoutErrors(current, patch, values));
   };
 
   const finish = async (outcome: EntryOutcome) => {
@@ -126,7 +129,9 @@ export function EntryDialog({ open, kind: initialKind, accountId, accountName, t
     const place =
       kind === "transfer"
         ? `Ke ${names?.counter_account ?? ""}`
-        : [[names?.category, names?.subcategory].filter(Boolean).join(" / "), item].filter(Boolean).join(" · ");
+        : names?.lines
+          ? `${names.category ?? ""} ·\u00a0${names.lines.length} barang`
+          : [[names?.category, names?.subcategory].filter(Boolean).join(" / "), item].filter(Boolean).join(" · ");
     return {
       type: "saved",
       kind,
@@ -243,6 +248,7 @@ export function EntryDialog({ open, kind: initialKind, accountId, accountName, t
         submitVariant={proposal ? "primary" : SUBMIT_VARIANT[kind]}
         submitting={submitting}
         submitDisabled={noDestination}
+        size={effective.lines.length > 0 ? "lg" : undefined}
         error={error}
       >
         <div ref={rootRef} className="flex flex-col gap-4">
@@ -257,6 +263,7 @@ export function EntryDialog({ open, kind: initialKind, accountId, accountName, t
               reference={loaded}
               rules={rules}
               sourceBalance={balance === null ? null : { name: accountName, amount: balance }}
+              onDropLines={drop.ask}
               disabled={submitting}
               afterDate={
                 proposal && (
@@ -288,6 +295,7 @@ export function EntryDialog({ open, kind: initialKind, accountId, accountName, t
           )}
         </div>
       </FormDialog>
+      {drop.dialog}
 
       <ConfirmDialog
         open={similar !== null}

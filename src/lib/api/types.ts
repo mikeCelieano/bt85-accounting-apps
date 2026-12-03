@@ -61,6 +61,21 @@ export type InflowRow = EntryAudit & {
   is_in_out_total: boolean;
 };
 
+/** One line of a multi-line Pembelian; names are null when the caller can no longer read the rincian or item. */
+export type EntryLine = {
+  line_no: number;
+  subcategory_id: string;
+  subcategory_name: string | null;
+  item_id: string;
+  item_name: string | null;
+  /** The default Lainnya of the rincian. */
+  item_is_system: boolean;
+  amount: number;
+};
+
+/** A line as sent; a missing item becomes the Lainnya of the rincian. */
+export type OutflowLineInput = { subcategory_id: string; item_id?: string | null; amount: number };
+
 export type OutflowRow = EntryAudit & {
   id: string;
   kind: "outflow";
@@ -123,8 +138,15 @@ export type EntryListRow = {
   item_id: string | null;
   item_name: string | null;
   item_code: "OTHERS" | null;
+  /** 0 for a single-item entry, otherwise 2 to 20. The entry's own rincian and item are those of line 1. */
+  line_count: number;
+  /** In line order; empty for a single-item entry. */
+  lines: EntryLine[];
 };
 
+export type EntryHistoryLine = { line_no: number; subcategory_id: string; item_id: string; amount: number };
+
+/** For an outflow, `old_data` and `new_data` also carry `lines` (`EntryHistoryLine[]`): the list before and after the change. */
 export type EntryHistoryItem = {
   id: number;
   action: "INSERT" | "UPDATE" | "DELETE";
@@ -148,11 +170,15 @@ export type CreateInflowPayload = {
 /**
  * `employee_id` is required when the rincian is marked per employee, and ignored otherwise.
  * `item_id` only applies to Pembelian; leave it out for the Lainnya of the rincian.
+ * `lines` (Pembelian only): 2 to 20 items that add up to `amount` make the entry a list; it then takes the rincian and
+ * item of line 1, keeps no employee, and a list on another kategori is refused (`invalid_lines`). `[]` makes a single
+ * item. Left out, a create is a single item and an update keeps the list, as long as amount, rincian and item still match it.
  */
 export type CreateOutflowPayload = CreateInflowPayload & {
   is_in_out?: boolean;
   employee_id?: string | null;
   item_id?: string | null;
+  lines?: OutflowLineInput[] | null;
 };
 
 export type CreateTransferPayload = {
@@ -211,6 +237,8 @@ export type ProposedChanges = Partial<{
   employee_id: string | null;
   /** Without it, an edit that changes the rincian resets the item to the Lainnya of the new rincian. */
   item_id: string | null;
+  /** The whole list replaces the current one; `[]` (or null) turns it back into a single item; leaving it out keeps it. */
+  lines: OutflowLineInput[] | null;
   source_account_id: string;
   destination_account_id: string;
 }>;
@@ -260,6 +288,10 @@ export type ChangeRequestListRow = ChangeRequestRow & {
   entry_item_id: string | null;
   entry_item_name: string | null;
   entry_item_code: "OTHERS" | null;
+  entry_line_count: number;
+  entry_lines: EntryLine[];
+  /** The list a request proposes; null when it carries none (`proposed_changes.lines` tells keeping it from dropping it). */
+  proposed_lines: EntryLine[] | null;
 };
 
 export type SubmitChangeRequestPayload = {
@@ -358,6 +390,61 @@ export type Dashboard = {
   by_employee: EmployeeTotal[];
   /** Pembelian per item, voided entries left out; largest total first. */
   purchase_by_item: ItemTotal[];
+  /** Every Sales TO name with an amount in this or the previous period; largest `amount` first. */
+  sales_performance: SalesPerformanceRow[];
+  /** Nodes with entries in this period, per kind: category rows, then rincian rows, then item rows (Pembelian only). */
+  breakdown: BreakdownRow[];
+};
+
+export type SalesPerformanceRow = {
+  subcategory_id: string;
+  sales_name: string;
+  employee_id: string | null;
+  employee_name: string | null;
+  amount: number;
+  /** Entries in this period. */
+  count: number;
+  previous_amount: number;
+  /** Percent in force on the last day of the period; null without a linked employee or while the employee has no rate. */
+  rate: number | null;
+  /** Whole rupiah, each entry at the rate of its own day; null while the employee has no rate at all. */
+  incentive: number | null;
+  rate_changed: boolean;
+};
+
+export type BreakdownLevel = "category" | "subcategory" | "item";
+
+/**
+ * One node of the drill-down. The category rows of a kind add up to `total_inflow` / `total_outflow` of the KPIs, the rincian
+ * rows of a category to the category, the item rows of a Pembelian rincian to the rincian. `count` is the number of distinct
+ * entries; Pindah Kas and cancelled entries are not in here.
+ */
+export type BreakdownRow = {
+  level: BreakdownLevel;
+  kind: CategoryKind;
+  category_id: string;
+  category_name: string;
+  category_code: ReferenceCategory["code"];
+  subcategory_id: string | null;
+  subcategory_name: string | null;
+  item_id: string | null;
+  item_name: string | null;
+  item_is_system: boolean;
+  amount: number;
+  count: number;
+  previous_amount: number;
+  previous_count: number;
+};
+
+/** One selection of the breakdown, loaded on demand; `daily` holds only the days with entries. */
+export type DashboardFocus = {
+  daily: { date: string; amount: number; count: number }[];
+  previous_total: number;
+  previous_count: number;
+  /** Largest first. */
+  by_account: { account_id: string; name: string; amount: number; count: number }[];
+  /** The biggest entry (its part inside the selection); null when the period has none. */
+  largest: { entry_date: string; amount: number; account_name: string } | null;
 };
 
 export type ItemTotal = {
@@ -407,6 +494,9 @@ export type CashBookRowFields = {
   item_id: string | null;
   item_name: string | null;
   item_code: "OTHERS" | null;
+  /** 0 for a single-item entry, otherwise 2 to 20. The row's own rincian and item are those of line 1. */
+  line_count: number;
+  lines: EntryLine[];
   version: number;
   has_pending_request: boolean;
 };
@@ -556,6 +646,9 @@ export type ReportOutflow = {
   item_id: string | null;
   item_name: string | null;
   item_code: "OTHERS" | null;
+  /** 0 for a single-item entry; the entry's own rincian and item are those of line 1, so a report splits by `lines`. */
+  line_count: number;
+  lines: EntryLine[];
 };
 
 export type ReportTransfer = {
@@ -592,10 +685,14 @@ export type FullBackup = {
   items: Table<"items">[];
   inflows: Table<"inflows">[];
   outflows: Table<"outflows">[];
+  /** One row per line of a list entry; `outflow_id` points into `outflows`. */
+  outflow_lines: Table<"outflow_lines">[];
   transfers: Table<"transfers">[];
   change_requests: Table<"change_requests">[];
   customers: Table<"customers">[];
   employees: Table<"employees">[];
+  /** Per employee, oldest first; a null `effective_from` is the first rate, which counts from the beginning. */
+  employee_incentive_rates: Table<"employee_incentive_rates">[];
   /** At most one row; the logo image is not part of the export. */
   company_profile: Omit<Table<"company_profile">, "id" | "logo_data_url">[];
   invoices: Table<"invoices">[];
@@ -734,6 +831,14 @@ export type AdminEmployee = {
   is_active: boolean;
   version: number;
   in_use: boolean;
+  /** The Sales TO name this employee is linked to; at most one employee per name. */
+  sales_subcategory_id: string | null;
+  sales_name: string | null;
+  /** Percent in force today; null while no rate was ever set. */
+  incentive_rate: number | null;
+  /** The day the current rate started; null for the first rate, which counts from the beginning. */
+  rate_since: string | null;
+  previous_rate: number | null;
 };
 
 export type SaveEmployeePayload = {
@@ -743,6 +848,10 @@ export type SaveEmployeePayload = {
   note?: string | null;
   profile_id?: string | null;
   is_active?: boolean;
+  /** Leave out to keep the link, give a Sales TO rincian to link it, null to remove the link. */
+  sales_subcategory_id?: string | null;
+  /** Percent from 0 to 100, at most two decimals. Leave out to keep the rate; a different one starts today. */
+  incentive_rate?: number | null;
 };
 
 export type AccountRow = Table<"accounts">;

@@ -3,13 +3,24 @@
 import { FileSpreadsheet, FileText } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { Button } from "@/components/ui";
-import { getReportData } from "@/lib/api";
+import { getDashboard, getReportData, type Dashboard } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { fullReportFileName, PDF_TYPE, XLSX_TYPE } from "../reports/deliver";
 import { BUSY_LABEL, useFileExport, type ExportJob } from "../reports/use-file-export";
 
 /** The two download buttons for the page header, and the result banner that belongs below the header. */
-export function useFullReportDownload({ from, to, disabled }: { from: string; to: string; disabled: boolean }): { actions: ReactNode; status: ReactNode } {
+/** `dashboard` is what the page already shows; the files reuse it when it is for the same period, so the numbers match what was on screen. */
+export function useFullReportDownload({
+  from,
+  to,
+  disabled,
+  dashboard,
+}: {
+  from: string;
+  to: string;
+  disabled: boolean;
+  dashboard: Dashboard | null;
+}): { actions: ReactNode; status: ReactNode } {
   const me = useMe();
   const { busy, run, status } = useFileExport();
   const labelId = useId();
@@ -17,9 +28,11 @@ export function useFullReportDownload({ from, to, disabled }: { from: string; to
 
   function exportAs(job: ExportJob) {
     return run(job, async () => {
-      const report = await getReportData(from, to);
+      const known = dashboard && dashboard.period.from === from && dashboard.period.to === to ? dashboard : null;
+      const [report, source] = await Promise.all([getReportData(from, to), known ? { ok: true as const, data: known } : getDashboard(from, to)]);
       if (!report.ok) return report.error;
-      const input = { report: report.data, generatedAt: new Date(), author: me.name };
+      if (!source.ok) return source.error;
+      const input = { report: report.data, dashboard: source.data, generatedAt: new Date(), author: me.name };
       if (job === "pdf") {
         const { buildFullReportPdf } = await import("../full-report/export-pdf");
         return new File([await buildFullReportPdf(input)], fullReportFileName(from, to, "pdf"), { type: PDF_TYPE });

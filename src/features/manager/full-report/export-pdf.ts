@@ -1,19 +1,20 @@
 import { formatDateTime, formatIDR } from "@/lib/format";
 import { formatRatio } from "../numbers";
 import { renderSectionsPdf, type PdfColumn } from "../reports/pdf-kit";
-import { expenseLines, periodText, REPORT_TITLE, revenueSources, salesRows, summaryRows, type FullReportInput, type ShareRow } from "./model";
+import { formatRate } from "../dashboard/sales";
+import { expenseLines, periodText, REPORT_TITLE, revenueSources, salesIncentiveRows, summaryRows, type FullReportInput, type ShareRow } from "./model";
 
 const shareColumns = (first: string): PdfColumn[] => [
   { label: first, flex: 1 },
-  { label: "Jumlah", width: 130, align: "right" },
+  { label: "Nominal", width: 130, align: "right" },
   { label: "Bagian", width: 55, align: "right" },
 ];
 
 const shareCells = (row: ShareRow) => [row.name, formatIDR(row.amount), formatRatio(row.share)];
 
-export function buildFullReportPdf({ report, generatedAt, author }: FullReportInput): Promise<Blob> {
+export function buildFullReportPdf({ report, dashboard, generatedAt, author }: FullReportInput): Promise<Blob> {
   const { kpis, breakdowns, balances } = report;
-  const sales = salesRows(breakdowns);
+  const sales = salesIncentiveRows(dashboard.sales_performance ?? []);
 
   return renderSectionsPdf({
     title: REPORT_TITLE,
@@ -22,7 +23,7 @@ export function buildFullReportPdf({ report, generatedAt, author }: FullReportIn
     sections: [
       {
         heading: "Ringkasan laba-rugi",
-        columns: [{ label: "Keterangan", flex: 1 }, { label: "Jumlah", width: 150, align: "right" }],
+        columns: [{ label: "Keterangan", flex: 1 }, { label: "Nominal", width: 150, align: "right" }],
         rows: summaryRows(kpis).map((row) => ({
           cells: [row.label, row.value === null ? "-" : row.kind === "ratio" ? formatRatio(row.value) : formatIDR(row.value)],
           bold: row.strong,
@@ -35,9 +36,26 @@ export function buildFullReportPdf({ report, generatedAt, author }: FullReportIn
         empty: "Belum ada Pendapatan pada periode ini.",
       },
       {
-        heading: "Sales TO per sales",
-        columns: shareColumns("Nama sales"),
-        rows: sales.rows.map((row) => ({ cells: shareCells(row) })),
+        heading: "Sales TO dan insentif",
+        columns: [
+          { label: "Karyawan / nama sales", flex: 1 },
+          { label: "Sales TO", width: 105, align: "right" },
+          { label: "Bagian", width: 45, align: "right" },
+          { label: "Rate", width: 40, align: "right" },
+          { label: "Insentif", width: 100, align: "right" },
+        ],
+        rows: [
+          ...sales.rows.map((row) => ({
+            cells: [
+              row.employee && row.employee.toLowerCase() !== row.salesName.toLowerCase() ? `${row.employee} (${row.salesName})` : row.employee || row.salesName,
+              formatIDR(row.amount),
+              formatRatio(row.share),
+              row.rate === null ? "-" : formatRate(row.rate),
+              row.incentive === null ? "-" : formatIDR(row.incentive),
+            ],
+          })),
+          ...(sales.rows.length > 0 ? [{ cells: ["Total", formatIDR(sales.amount), "", "", sales.incentive === null ? "-" : formatIDR(sales.incentive)], emphasis: true }] : []),
+        ],
         empty: "Belum ada Sales TO pada periode ini.",
       },
       {

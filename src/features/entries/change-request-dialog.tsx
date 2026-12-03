@@ -4,15 +4,16 @@ import { useMemo, useRef, useState } from "react";
 import { FormDialog, SegmentedControl, TextArea } from "@/components/ui";
 import { newId, submitChangeRequest, type EntryListRow, type ReferenceData, type RequestType } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { useDropLinesConfirm } from "./drop-lines-confirm";
 import { NOTHING_CHANGED } from "./edit-entry-dialog";
 import { EntryFields, focusField } from "./entry-fields";
 import {
   firstInvalid,
   proposedChanges,
   REASON_MAX,
+  settleValues,
   validate,
   valuesFromEntry,
-  withDefaultItem,
   withEntryItem,
   withoutErrors,
   type DateRules,
@@ -47,14 +48,15 @@ export function ChangeRequestDialog({ open, row, reference: loaded, today, onClo
   const [error, setError] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
+  const drop = useDropLinesConfirm();
 
-  const effective = useMemo(() => withDefaultItem(row.kind, values, reference), [row.kind, values, reference]);
+  const effective = useMemo(() => settleValues(row.kind, values, reference), [row.kind, values, reference]);
   const edited = Object.keys(proposedChanges(row.kind, row, effective)).length > 0;
   const dirty = reason !== "" || type !== "edit" || edited;
 
   const change = (patch: Partial<FormValues>) => {
     setValues((current) => ({ ...current, ...patch }));
-    setErrors((current) => withoutErrors(current, patch));
+    setErrors((current) => withoutErrors(current, patch, values));
   };
 
   const submit = async () => {
@@ -100,61 +102,66 @@ export function ChangeRequestDialog({ open, row, reference: loaded, today, onClo
   };
 
   return (
-    <FormDialog
-      open={open}
-      title="Ajukan Perubahan"
-      onClose={onClose}
-      onSubmit={submit}
-      dirty={dirty}
-      submitLabel="Kirim permintaan"
-      submittingLabel="Mengirim…"
-      submitting={submitting}
-      error={error}
-    >
-      <div ref={rootRef} className="flex flex-col gap-4">
-        <SegmentedControl
-          legend="Jenis permintaan"
-          showLegend
-          value={type}
-          options={[
-            { value: "edit", label: "Ubah data" },
-            { value: "void", label: "Hapus catatan" },
-          ]}
-          onChange={(next) => {
-            setType(next);
-            setError(null);
-          }}
-        />
-
-        {type === "edit" && (
-          <EntryFields
-            mode="edit"
-            kind={row.kind}
-            accountName={row.account_name}
-            values={values}
-            errors={errors}
-            onChange={change}
-            reference={reference}
-            rules={rules}
-            currentEmployee={row.employee_id && row.employee_name ? { id: row.employee_id, name: row.employee_name } : null}
-            disabled={submitting}
-          />
-        )}
-
-        <div data-field="reason">
-          <TextArea
-            label="Alasan (wajib)"
-            maxLength={REASON_MAX}
-            value={reason}
-            error={reasonError}
-            disabled={submitting}
-            onChange={(event) => {
-              setReason(event.currentTarget.value);
-              setReasonError(null);
+    <>
+      <FormDialog
+        open={open}
+        title="Ajukan Perubahan"
+        onClose={onClose}
+        onSubmit={submit}
+        dirty={dirty}
+        submitLabel="Kirim permintaan"
+        submittingLabel="Mengirim…"
+        submitting={submitting}
+        size={type === "edit" && effective.lines.length > 0 ? "lg" : undefined}
+        error={error}
+      >
+        <div ref={rootRef} className="flex flex-col gap-4">
+          <SegmentedControl
+            legend="Jenis permintaan"
+            showLegend
+            value={type}
+            options={[
+              { value: "edit", label: "Ubah data" },
+              { value: "void", label: "Hapus catatan" },
+            ]}
+            onChange={(next) => {
+              setType(next);
+              setError(null);
             }}
           />
+
+          {type === "edit" && (
+            <EntryFields
+              mode="edit"
+              kind={row.kind}
+              accountName={row.account_name}
+              values={effective}
+              errors={errors}
+              onChange={change}
+              reference={reference}
+              rules={rules}
+              currentEmployee={row.employee_id && row.employee_name ? { id: row.employee_id, name: row.employee_name } : null}
+              onDropLines={drop.ask}
+              disabled={submitting}
+            />
+          )}
+
+          <div data-field="reason">
+            <TextArea
+              label="Alasan (wajib)"
+              maxLength={REASON_MAX}
+              value={reason}
+              error={reasonError}
+              disabled={submitting}
+              onChange={(event) => {
+                setReason(event.currentTarget.value);
+                setReasonError(null);
+              }}
+            />
+          </div>
         </div>
-      </div>
-    </FormDialog>
+      </FormDialog>
+      {drop.dialog}
+    </>
   );
 }

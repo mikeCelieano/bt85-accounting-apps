@@ -3,7 +3,9 @@ import type { ApiResult } from "./result";
 import type {
   CashBook,
   CashBookWithVoided,
+  CategoryKind,
   Dashboard,
+  DashboardFocus,
   FullBackup,
   KasReport,
   KasReportGranularity,
@@ -14,6 +16,29 @@ import type {
 /** Ranges are limited to 400 days (`invalid_range`). Manager only. */
 export function getDashboard(from: string, to: string): Promise<ApiResult<Dashboard>> {
   return callRpc<Dashboard>("get_dashboard", { p_from: from, p_to: to }, REPORT_TIMEOUT_MS);
+}
+
+/**
+ * One selection of the breakdown: kind and category, narrowed by rincian and, for Pembelian, item. An item needs its
+ * rincian; ids that do not belong together are `invalid_request`. Manager only.
+ */
+export function getDashboardFocus(
+  from: string,
+  to: string,
+  selection: { kind: CategoryKind; categoryId: string; subcategoryId?: string | null; itemId?: string | null },
+): Promise<ApiResult<DashboardFocus>> {
+  return callRpc<DashboardFocus>(
+    "get_dashboard_focus",
+    {
+      p_from: from,
+      p_to: to,
+      p_kind: selection.kind,
+      p_category_id: selection.categoryId,
+      p_subcategory_id: selection.subcategoryId ?? null,
+      p_item_id: selection.itemId ?? null,
+    },
+    REPORT_TIMEOUT_MS,
+  );
 }
 
 /**

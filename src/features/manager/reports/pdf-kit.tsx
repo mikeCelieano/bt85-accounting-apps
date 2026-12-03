@@ -1,9 +1,10 @@
 import { Document, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer";
 import { PDF_TYPE } from "./deliver";
 
-export type PdfColumn = { label: string; width?: number; flex?: number; align?: "left" | "right" };
-/** `emphasis` is a totals line with rules; `bold` only sets the weight. */
-type PdfRow = { cells: string[]; emphasis?: boolean; bold?: boolean };
+/** `gap` is the space after the text, 5 by default; a right-aligned column next to a text column needs more. */
+export type PdfColumn = { label: string; width?: number; flex?: number; align?: "left" | "right"; gap?: number };
+/** `emphasis` is a totals line with rules; `bold` only sets the weight; `detail` is a breakdown line kept with the row above it. */
+type PdfRow = { cells: string[]; emphasis?: boolean; bold?: boolean; detail?: boolean };
 
 export type PdfSheet = {
   title: string;
@@ -42,17 +43,23 @@ const styles = StyleSheet.create({
   empty: { marginTop: 12, fontSize: 10, color: SOFT },
   heading: { marginTop: 16, marginBottom: 2, fontSize: 12, fontFamily: "Helvetica-Bold" },
   bold: { fontFamily: "Helvetica-Bold" },
+  detail: { paddingVertical: 1.5, color: SOFT },
+  detailIndent: { paddingLeft: 8 },
 });
 
 // A zero flex basis keeps flexible columns equal; with the default basis their width follows the text.
 const cellStyle = (column: PdfColumn, size: number) => ({
   ...(column.flex ? { flexBasis: 0, flexGrow: column.flex, flexShrink: 1 } : { width: column.width, flexGrow: 0, flexShrink: 0 }),
-  paddingRight: 5,
+  paddingRight: column.gap ?? 5,
   fontSize: size,
   textAlign: column.align ?? "left",
 });
 
-const rowStyle = (row: PdfRow) => (row.emphasis ? { ...styles.row, ...styles.total } : row.bold ? { ...styles.row, ...styles.bold } : styles.row);
+// Inside a group the lines join up: only the last one closes the group with a rule.
+const rowStyle = (row: PdfRow, open: boolean) => {
+  const base = row.emphasis ? { ...styles.row, ...styles.total } : row.bold ? { ...styles.row, ...styles.bold } : row.detail ? { ...styles.row, ...styles.detail } : styles.row;
+  return open ? { ...base, borderBottomWidth: 0 } : base;
+};
 
 function HeadRow({ columns, size }: { columns: PdfColumn[]; size: number }) {
   return (
@@ -66,18 +73,38 @@ function HeadRow({ columns, size }: { columns: PdfColumn[]; size: number }) {
   );
 }
 
+function Line({ columns, row, size, open }: { columns: PdfColumn[]; row: PdfRow; size: number; open: boolean }) {
+  return (
+    <View style={rowStyle(row, open)} wrap={false}>
+      {row.cells.map((cell, cellIndex) => (
+        <Text key={cellIndex} style={row.detail && cellIndex === 0 ? { ...cellStyle(columns[0], size), ...styles.detailIndent } : cellStyle(columns[cellIndex], size)}>
+          {cell}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+// A row and the detail lines under it stay on one page.
 function Rows({ columns, rows, size }: { columns: PdfColumn[]; rows: PdfRow[]; size: number }) {
+  const groups: PdfRow[][] = [];
+  for (const row of rows) {
+    if (row.detail && groups.length > 0) groups[groups.length - 1].push(row);
+    else groups.push([row]);
+  }
   return (
     <>
-      {rows.map((row, index) => (
-        <View key={index} style={rowStyle(row)} wrap={false}>
-          {row.cells.map((cell, cellIndex) => (
-            <Text key={cellIndex} style={cellStyle(columns[cellIndex], size)}>
-              {cell}
-            </Text>
-          ))}
-        </View>
-      ))}
+      {groups.map((group, index) =>
+        group.length === 1 ? (
+          <Line key={index} columns={columns} row={group[0]} size={size} open={false} />
+        ) : (
+          <View key={index} wrap={false}>
+            {group.map((row, rowIndex) => (
+              <Line key={rowIndex} columns={columns} row={row} size={size} open={rowIndex < group.length - 1} />
+            ))}
+          </View>
+        ),
+      )}
     </>
   );
 }

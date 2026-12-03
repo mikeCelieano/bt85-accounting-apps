@@ -2,6 +2,7 @@ import type { ComboOption } from "@/components/ui";
 import type { OutboxItem } from "@/features/offline/outbox";
 import type { CashBookRow, ChangeRequestListRow, EntryKind, VoidedCashBookRow } from "@/lib/api";
 import type { Movement } from "./labels";
+import { partsFromEntry, partsFromOutbox, type LinePart } from "./line-model";
 
 export type CashBookEntry = CashBookRow | VoidedCashBookRow;
 
@@ -31,6 +32,8 @@ type Common = {
   itemName: string | null;
   /** The employee an outflow was for. */
   employee: string | null;
+  /** Empty for a single item. */
+  parts: LinePart[];
 };
 
 export type EntryLine = Common & {
@@ -76,6 +79,7 @@ export function entryLine(row: CashBookEntry): EntryLine {
     isInOutTotal: row.is_in_out_total,
     itemName: row.item_code === "OTHERS" ? null : row.item_name,
     employee: row.employee_name,
+    parts: partsFromEntry(row.lines ?? []),
     row,
     sortAt: row.sort_at,
     balance: row.balance,
@@ -108,6 +112,7 @@ export function proposalLine(request: ChangeRequestListRow): ProposalLine {
     isInOutTotal: false,
     itemName: request.entry_item_code === "OTHERS" ? null : request.entry_item_name,
     employee: request.entry_employee_name,
+    parts: partsFromEntry(request.entry_lines ?? []),
     request,
   };
 }
@@ -136,6 +141,7 @@ export function outboxLine(item: OutboxItem, recordedBy: string): OutboxLine {
     isInOutTotal: false,
     itemName: summary.item_code === "OTHERS" ? null : (summary.item ?? null),
     employee: summary.employee ?? null,
+    parts: partsFromOutbox(item),
     item,
     failure: item.status === "failed" ? item.error : null,
   };
@@ -144,7 +150,8 @@ export function outboxLine(item: OutboxItem, recordedBy: string): OutboxLine {
 /** Where the money went or came from: "Kategori / Rincian", or the other kas of a transfer. */
 export function placeText(line: LedgerLine): string {
   if (line.kind === "transfer") return `${line.movement === "transfer_in" ? "Dari" : "Ke"} ${line.otherKas ?? "kas lain"}`;
-  const place = [line.category, line.detail].filter(Boolean).join(" / ");
+  if (line.parts.length > 1) return `${line.category ?? "Pembelian"} · ${line.parts.length} barang`;
+  const place =[line.category, line.detail].filter(Boolean).join(" / ");
   const names = [line.itemName, line.employee].filter(Boolean).join(" · ");
   // The no-break space keeps the dot with the name when the line wraps.
   return names ? `${place} · ${names}` : place;
@@ -161,13 +168,17 @@ export function activeFilterCount(filters: LedgerFilters, showVoided: boolean): 
 
 const fold = (text: string) => text.toLocaleLowerCase("id");
 
+/** The entry's own rincian mirrors Barang 1 only, so a list is found by every rincian on it. */
+const rincianIds = (line: LedgerLine): (string | null)[] => (line.parts.length > 0 ? line.parts.map((part) => part.subcategoryId) : [line.subcategoryId]);
+
 export function matchesFilters(line: LedgerLine, filters: LedgerFilters): boolean {
   if (filters.kind !== "all" && line.kind !== filters.kind) return false;
   if (filters.categoryId && line.categoryId !== filters.categoryId) return false;
-  if (filters.subcategoryId && line.subcategoryId !== filters.subcategoryId) return false;
+  if (filters.subcategoryId && !rincianIds(line).includes(filters.subcategoryId)) return false;
   const term = fold(filters.search.trim());
   if (term === "") return true;
-  const haystack = [line.category, line.detail, line.itemName, line.employee, line.otherKas, line.note, line.recordedBy].filter(Boolean).join(" ");
+  const names = line.parts.flatMap((part) => [part.subcategory, part.item]);
+  const haystack = [line.category, line.detail, line.itemName, ...names, line.employee, line.otherKas, line.note, line.recordedBy].filter(Boolean).join(" ");
   return fold(haystack).includes(term);
 }
 
@@ -209,10 +220,14 @@ export function categoryOptions(lines: LedgerLine[]): { value: string; label: st
 /** Rincian that occur in the month; with no kategori chosen, the kategori name tells equal names apart. */
 export function rincianOptions(lines: LedgerLine[], categoryId: string): ComboOption[] {
   const scoped = categoryId ? lines.filter((line) => line.categoryId === categoryId) : lines;
-  const categoryOf = new Map(scoped.map((line) => [line.subcategoryId, line.category]));
-  return distinct(scoped, (line) => line.subcategoryId, (line) => line.detail).map(([value, label]) => ({
-    value,
-    label,
-    description: categoryId ? undefined : (categoryOf.get(value) ?? undefined),
-  }));
+  const seen = new Map<string, { label: string; category: string | null }>();
+  for (const line of scoped) {
+    const found = line.parts.length > 0 ? line.parts.map((part) => ({ id: part.subcategoryId, name: part.subcategory })) : [{ id: line.subcategoryId, name: line.detail }];
+    for (const { id, name } of found) {
+      if (id && name && !seen.has(id)) seen.set(id, { label: name, category: line.category });
+    }
+  }
+  return [...seen]
+    .sort((a, b) => a[1].label.localeCompare(b[1].label, "id"))
+    .map(([value, { label, category }]) => ({ value, label, description: categoryId ? undefined : (category ?? undefined) }));
 }

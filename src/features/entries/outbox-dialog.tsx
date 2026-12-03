@@ -8,6 +8,8 @@ import { useMe } from "@/lib/auth";
 import { formatDateLongSafe, formatDateTimeSafe } from "@/lib/format";
 import { Fact, FactList } from "./facts";
 import { KIND_LABEL } from "./labels";
+import { partsFromOutbox } from "./line-model";
+import { LinesTable } from "./lines-table";
 
 type Props = {
   open: boolean;
@@ -26,6 +28,7 @@ export function OutboxDialog({ open, item: initial, onClose, onRepair }: Props) 
   const [note, setNote] = useState<string | null>(null);
 
   const { payload, summary } = item;
+  const parts = partsFromOutbox(item);
   const transfer = item.kind === "transfer";
   const tone = item.kind === "inflow" ? "masuk" : item.kind === "outflow" ? "keluar" : "pindah";
 
@@ -89,14 +92,15 @@ export function OutboxDialog({ open, item: initial, onClose, onRepair }: Props) 
               <>
                 <Fact label="Kas">{summary.account}</Fact>
                 <Fact label="Kategori">{summary.category}</Fact>
-                <Fact label="Rincian">{summary.subcategory}</Fact>
-                {summary.item && <Fact label="Nama barang">{summary.item}</Fact>}
+                {parts.length === 0 && <Fact label="Rincian">{summary.subcategory}</Fact>}
+                {parts.length === 0 && summary.item && <Fact label="Nama barang">{summary.item}</Fact>}
                 {summary.employee && <Fact label="Untuk karyawan">{summary.employee}</Fact>}
               </>
             )}
             {"is_in_out" in payload && payload.is_in_out && <Fact label="Transaksi In-Out">Ya</Fact>}
             {payload.note && <Fact label="Deskripsi">{payload.note}</Fact>}
           </FactList>
+          {parts.length > 0 && <LinesTable parts={parts} title="Rincian barang" total={payload.amount} />}
           <p className="text-base text-ink-soft">Disimpan di HP {formatDateTimeSafe(item.created_at)}.</p>
         </div>
       </Dialog>

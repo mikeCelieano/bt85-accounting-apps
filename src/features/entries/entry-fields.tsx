@@ -6,8 +6,11 @@ import { Banner, Button, Checkbox, Combobox, DateField, FieldError, LayerLink, M
 import type { EntryKind, ReferenceData, ReferenceEmployee } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { formatIDR } from "@/lib/format";
+import type { DropLinesRequest } from "./drop-lines-confirm";
 import { asksItem, findCategory, findSubcategory, isPerEmployee, NOTE_MAX, type DateRules, type FormErrors, type FormValues } from "./form-model";
 import { KIND_LABEL, KIND_TONE } from "./labels";
+import { LinesEditor } from "./line-fields";
+import { anyLineHoldsData, otherLinesHoldData, startLines } from "./line-model";
 
 type SourceBalance = { name: string; amount: number };
 
@@ -26,19 +29,24 @@ type Props = {
   afterDate?: ReactNode;
   /** The employee an entry already has, kept in the list even after that person was deactivated. */
   currentEmployee?: ReferenceEmployee | null;
+  /** `apply` runs once the person agrees to lose the list. */
+  onDropLines: (request: DropLinesRequest) => void;
   disabled?: boolean;
 };
 
 const STAFF_WINDOW_REASON = "Staf hanya bisa mengisi 7 hari terakhir";
 
-const IN_OUT_SUMMARY = "Uang diambil dari hasil jualan.";
+const IN_OUT_SUMMARY = "Pengeluaran diambil dari hasil penjualan.";
 
 const IN_OUT_HELP =
-  "Centang jika uang ini diambil dari hasil jualan sebelum uangnya dihitung. Jangan centang jika uang langsung dipotong dari saldo kas.";
+  "Centang jika pengeluaran ini diambil dari hasil penjualan sebelum uangnya dihitung. Jangan centang jika uang langsung dipotong dari saldo kas.";
 
 const NEEDS_TWO_KAS = "Transfer butuh minimal 2 kas.";
 const NO_SALES_NAMES = "Belum ada nama sales.";
 const NO_EMPLOYEES = "Belum ada karyawan.";
+
+const MULTI_LABEL = "Beberapa barang sekaligus";
+const MULTI_HINT = "Satu pembelian berisi beberapa barang. Totalnya dihitung otomatis.";
 
 function InOutField({ checked, disabled, onChange }: { checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
   const [explained, setExplained] = useState(false);
@@ -73,9 +81,11 @@ export function EntryFields({
   sourceBalance,
   afterDate,
   currentEmployee,
+  onDropLines,
   disabled,
 }: Props) {
   const me = useMe();
+  const [focusKey, setFocusKey] = useState<string | null>(null);
   const manager = me.role === "manager";
   const isTransfer = kind === "transfer";
   const editing = mode === "edit";
@@ -87,6 +97,42 @@ export function EntryFields({
   const perEmployee = kind === "outflow" && isPerEmployee(reference, values.categoryId, values.subcategoryId);
   const perItem = kind === "outflow" && asksItem(reference, values.categoryId, values.subcategoryId);
   const items = findSubcategory(reference, values.categoryId, values.subcategoryId)?.items ?? [];
+  const purchase = kind === "outflow" && category?.code === "PURCHASE";
+  const multi = purchase && values.lines.length > 0;
+
+  const toggleLines = (checked: boolean) => {
+    if (checked) {
+      const seeded = startLines({
+        subcategoryId: perEmployee ? "" : values.subcategoryId,
+        itemId: perEmployee ? "" : values.itemId,
+        amount: values.amount,
+      });
+      setFocusKey(seeded[1].key);
+      onChange({ lines: seeded });
+      return;
+    }
+    const [first] = values.lines;
+    const apply = () => {
+      setFocusKey(null);
+      onChange({ lines: [], subcategoryId: first.subcategoryId, itemId: first.itemId, amount: first.amount });
+    };
+    if (otherLinesHoldData(values.lines)) onDropLines({ reason: "single", count: values.lines.length - 1, apply });
+    else apply();
+  };
+
+  const changeCategory = (categoryId: string) => {
+    const patch = { categoryId, subcategoryId: "", employeeId: "", itemId: "" };
+    if (!multi || categoryId === values.categoryId) {
+      onChange(patch);
+      return;
+    }
+    const apply = () => {
+      setFocusKey(null);
+      onChange({ ...patch, lines: [], amount: null });
+    };
+    if (anyLineHoldsData(values.lines)) onDropLines({ reason: "category", count: values.lines.length, apply });
+    else apply();
+  };
   const employees = [...(reference.employees ?? [])];
   if (currentEmployee && !employees.some((employee) => employee.id === currentEmployee.id)) employees.push(currentEmployee);
 
@@ -208,9 +254,11 @@ export function EntryFields({
         )
       )}
 
-      <div data-field="amount">
-        <MoneyInput label="Nominal" value={values.amount} onChange={(amount) => onChange({ amount })} error={errors.amount} disabled={disabled} />
-      </div>
+      {!multi && (
+        <div data-field="amount">
+          <MoneyInput label="Nominal" value={values.amount} onChange={(amount) => onChange({ amount })} error={errors.amount} disabled={disabled} />
+        </div>
+      )}
 
       {!isTransfer && (
         <>
@@ -221,7 +269,7 @@ export function EntryFields({
               placeholder="Pilih kategori"
               disabled={disabled}
               error={errors.category}
-              onChange={(event) => onChange({ categoryId: event.currentTarget.value, subcategoryId: "", employeeId: "", itemId: "" })}
+              onChange={(event) => changeCategory(event.currentTarget.value)}
             >
               {categories.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -230,7 +278,9 @@ export function EntryFields({
               ))}
             </Select>
           </div>
-          {category && (
+          {purchase && <Checkbox label={MULTI_LABEL} description={MULTI_HINT} checked={multi} disabled={disabled} onChange={toggleLines} />}
+          {multi && category && <LinesEditor lines={values.lines} category={category} errors={errors} onChange={(lines) => onChange({ lines })} focusKeyOnShow={focusKey} disabled={disabled} />}
+          {category && !multi && (
             <div data-field="subcategory">
               <Combobox
                 label={category.code === "SALES_TO" ? "Nama sales" : "Rincian"}
@@ -263,7 +313,7 @@ export function EntryFields({
         </>
       )}
 
-      {perItem && (
+      {perItem && !multi && (
         <div data-field="item">
           <Combobox
             label="Nama barang"
@@ -276,7 +326,7 @@ export function EntryFields({
         </div>
       )}
 
-      {perEmployee && (
+      {perEmployee && !multi && (
         <div data-field="employee">
           {employees.length > 0 ? (
             <Combobox

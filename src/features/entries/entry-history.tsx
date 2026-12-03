@@ -1,8 +1,9 @@
 "use client";
 
 import { Banner, SkeletonList } from "@/components/ui";
-import { getEntryHistory, type EntryHistoryItem, type EntryKind, type ReferenceData } from "@/lib/api";
+import { getEntryHistory, type EntryHistoryItem, type EntryHistoryLine, type EntryKind, type ReferenceData } from "@/lib/api";
 import { formatDateSafe, formatDateTimeSafe, formatIDR } from "@/lib/format";
+import { describeLineChanges, describeLines, type LineNames } from "./line-model";
 import { useAsyncData } from "./use-async";
 
 const FIELD_LABEL: Record<string, string> = {
@@ -38,11 +39,30 @@ function show(key: string, value: unknown, reference: ReferenceData | null): str
   return String(value);
 }
 
+const linesOf = (data: Record<string, unknown> | null): EntryHistoryLine[] => (Array.isArray(data?.lines) ? (data.lines as EntryHistoryLine[]) : []);
+
+function lineNames(reference: ReferenceData | null): LineNames {
+  const subcategories = reference?.categories.flatMap((category) => category.subcategories) ?? [];
+  return {
+    subcategory: (id) => subcategories.find((sub) => sub.id === id)?.name ?? "rincian lain",
+    item: (id) => {
+      const found = subcategories.flatMap((sub) => sub.items ?? []).find((entry) => entry.id === id);
+      if (!found) return "barang lain";
+      return found.code === "OTHERS" ? null : found.name;
+    },
+  };
+}
+
 function describe(item: EntryHistoryItem, reference: ReferenceData | null): string[] {
-  if (item.action === "INSERT") return ["Catatan dibuat."];
+  if (item.action === "INSERT") {
+    const created = linesOf(item.new_data);
+    return created.length > 1 ? [`Catatan dibuat dengan ${created.length} barang.`, ...describeLines(created, lineNames(reference))] : ["Catatan dibuat."];
+  }
   if (item.action === "DELETE") return ["Catatan dihapus."];
   const before = item.old_data ?? {};
   const after = item.new_data ?? {};
+  const listBefore = linesOf(item.old_data);
+  const listAfter = linesOf(item.new_data);
   const lines: string[] = [];
 
   if (!before.voided_at && after.voided_at) {
@@ -50,11 +70,15 @@ function describe(item: EntryHistoryItem, reference: ReferenceData | null): stri
   } else if (before.voided_at && !after.voided_at) {
     lines.push("Catatan dipulihkan.");
   }
+  const bothLists = listBefore.length > 0 && listAfter.length > 0;
   for (const [key, label] of Object.entries(FIELD_LABEL)) {
+    // With a list, the rincian and item of the entry only mirror Barang 1, which the list changes say better.
+    if (bothLists && (key === "subcategory_id" || key === "item_id")) continue;
     if (before[key] !== after[key] && (key in before || key in after)) {
       lines.push(`${label} diubah dari ${show(key, before[key], reference)} menjadi ${show(key, after[key], reference)}.`);
     }
   }
+  lines.push(...describeLineChanges(listBefore, listAfter, lineNames(reference)));
   return lines.length > 0 ? lines : ["Data diperbarui."];
 }
 
@@ -63,7 +87,7 @@ export function EntryHistory({ kind, id, version, reference }: { kind: EntryKind
 
   return (
     <section aria-labelledby="riwayat-perubahan" className="flex flex-col gap-2">
-      <h3 id="riwayat-perubahan" className="text-lg font-bold text-ink">
+      <h3 id="riwayat-perubahan" className="text-xl font-bold text-ink">
         Riwayat perubahan
       </h3>
       {history.loading ? (

@@ -1,16 +1,32 @@
 import { formatDateTime } from "@/lib/format";
 import { addReportSheet, DATE_FORMAT, dayCell, IDR_FORMAT, newWorkbook, toBlob, type Column } from "../reports/excel";
-import { LEDGER_HEADERS, ledgerLines, ledgerPeriod, ledgerTitle, type LedgerInput } from "./model";
+import { ledgerColumns, ledgerLines, ledgerPeriod, ledgerTitle, type LedgerColumnKey, type LedgerInput, type LedgerLine } from "./model";
 
-const WIDTHS = [18, 14, 20, 24, 24, 44, 22, 22, 22, 22];
-const FIRST_MONEY_COLUMN = 7;
+const WIDTHS: Record<LedgerColumnKey, number> = {
+  type: 18,
+  date: 14,
+  category: 20,
+  detail: 24,
+  item: 24,
+  itemAmount: 22,
+  description: 44,
+  by: 22,
+  inflow: 22,
+  outflow: 22,
+  balance: 22,
+};
+const MONEY = new Set<LedgerColumnKey>(["itemAmount", "inflow", "outflow", "balance"]);
+
+const cellValue = (line: LedgerLine, key: LedgerColumnKey) => (key === "date" ? dayCell(line.date) : line[key]);
 
 export async function buildLedgerWorkbook({ book, generatedAt, author }: LedgerInput): Promise<Blob> {
-  const columns: Column[] = LEDGER_HEADERS.map((header, index) => ({
+  const lines = ledgerLines(book);
+  const keys = ledgerColumns(lines);
+  const columns: Column[] = keys.map(({ key, header }) => ({
     header,
-    width: WIDTHS[index],
-    ...(index === 1 ? { format: DATE_FORMAT } : {}),
-    ...(index >= FIRST_MONEY_COLUMN ? { format: IDR_FORMAT, align: "right" as const } : {}),
+    width: WIDTHS[key],
+    ...(key === "date" ? { format: DATE_FORMAT } : {}),
+    ...(MONEY.has(key) ? { format: IDR_FORMAT, align: "right" as const } : {}),
   }));
 
   const workbook = await newWorkbook();
@@ -19,9 +35,10 @@ export async function buildLedgerWorkbook({ book, generatedAt, author }: LedgerI
     title: ledgerTitle(book),
     meta: [ledgerPeriod(book), `Dibuat ${formatDateTime(generatedAt)} oleh ${author}`],
     columns,
-    rows: ledgerLines(book).map((line) => ({
+    rows: lines.map((line) => ({
       emphasis: line.kind === "summary",
-      values: [line.type, dayCell(line.date), line.category, line.detail, line.item, line.description, line.by, line.inflow, line.outflow, line.balance],
+      detail: line.kind === "detail",
+      values: keys.map(({ key }) => cellValue(line, key)),
     })),
   });
   return toBlob(workbook);

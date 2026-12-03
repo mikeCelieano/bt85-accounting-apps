@@ -42,6 +42,9 @@ export function saveEmployee(payload: SaveEmployeePayload): Promise<ApiResult<Ad
     p_note: payload.note ?? null,
     p_profile_id: payload.profile_id ?? null,
     p_is_active: payload.is_active ?? true,
+    p_sales_subcategory_id: payload.sales_subcategory_id ?? null,
+    p_clear_sales_link: payload.sales_subcategory_id === null,
+    p_incentive_rate: payload.incentive_rate ?? null,
   });
 }
 

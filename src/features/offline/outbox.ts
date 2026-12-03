@@ -19,9 +19,10 @@ import {
   type OutboxItem,
   type OutboxPayload,
   type OutboxSummary,
+  type OutboxSummaryLine,
 } from "./outbox-db";
 
-export type { OutboxItem, OutboxPayload, OutboxSummary };
+export type { OutboxItem, OutboxPayload, OutboxSummary, OutboxSummaryLine };
 
 const CHANNEL = "bt85-outbox";
 const LOCK = "bt85-outbox-flush";

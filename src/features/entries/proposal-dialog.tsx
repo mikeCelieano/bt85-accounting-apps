@@ -6,6 +6,8 @@ import { cancelChangeRequest, type ChangeRequestListRow } from "@/lib/api";
 import { formatDateLong, formatDateTime } from "@/lib/format";
 import { Fact, FactList } from "./facts";
 import { KIND_LABEL, NEEDS_INTERNET } from "./labels";
+import { partsFromEntry } from "./line-model";
+import { LinesTable } from "./lines-table";
 
 type Props = {
   open: boolean;
@@ -21,6 +23,7 @@ export function ProposalDialog({ open, request, onClose, onWithdrawn }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const transfer = request.entry_kind === "transfer";
+  const parts = partsFromEntry(request.entry_lines ?? []);
   const tone = request.entry_kind === "inflow" ? "masuk" : request.entry_kind === "outflow" ? "keluar" : "pindah";
 
   const withdraw = async () => {
@@ -67,8 +70,8 @@ export function ProposalDialog({ open, request, onClose, onWithdrawn }: Props) {
               <>
                 <Fact label="Kas">{request.entry_account_name}</Fact>
                 <Fact label="Kategori">{request.entry_category_name}</Fact>
-                <Fact label="Rincian">{request.entry_subcategory_name}</Fact>
-                {request.entry_item_name && <Fact label="Nama barang">{request.entry_item_name}</Fact>}
+                {parts.length === 0 && <Fact label="Rincian">{request.entry_subcategory_name}</Fact>}
+                {parts.length === 0 && request.entry_item_name && <Fact label="Nama barang">{request.entry_item_name}</Fact>}
                 {request.entry_employee_name && <Fact label="Untuk karyawan">{request.entry_employee_name}</Fact>}
               </>
             )}
@@ -76,6 +79,7 @@ export function ProposalDialog({ open, request, onClose, onWithdrawn }: Props) {
             {request.entry_note && <Fact label="Deskripsi">{request.entry_note}</Fact>}
             <Fact label="Alasan pengajuan">{request.reason}</Fact>
           </FactList>
+          {parts.length > 0 && <LinesTable parts={parts} title="Rincian barang" total={request.entry_amount ?? 0} />}
           <p className="text-base text-ink-soft">Dikirim {formatDateTime(request.requested_at)}. Belum masuk ke saldo sampai manager menyetujuinya.</p>
         </div>
       </Dialog>

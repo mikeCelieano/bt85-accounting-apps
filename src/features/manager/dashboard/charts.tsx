@@ -14,19 +14,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { formatIDR } from "@/lib/format";
 import { shortIDR } from "../numbers";
-
-const INK = "#111827";
-const INK_SOFT = "#374151";
-const GRID = "#d5dbe3";
-const EDGE = "#6b7689";
-const PRIMARY = "#1e40af";
-const PRIMARY_SOFT = "#e8eefc";
-const MASUK = "#14592b";
-const KELUAR = "#8a1c3c";
-
-const TICK = { fontSize: 16, fill: INK_SOFT };
+import { EDGE, GRID, INK, KELUAR, MASUK, PRIMARY, PRIMARY_SOFT, TICK } from "./palette";
+import { TooltipBox } from "./tooltip";
 
 export type TrendPoint = { key: string; label: string; title: string; revenue: number; net_profit: number };
 
@@ -37,19 +27,6 @@ export type WaterfallStep = {
   range: [number, number];
   value: number;
 };
-
-function TooltipBox({ title, lines }: { title: string; lines: { name: string; value: number }[] }) {
-  return (
-    <div className="rounded-control border border-edge bg-surface p-[10px] text-base text-ink shadow-raised">
-      <p className="font-bold">{title}</p>
-      {lines.map((line) => (
-        <p key={line.name} className="tabular-nums">
-          {line.name}: <span className="font-bold">{formatIDR(line.value)}</span>
-        </p>
-      ))}
-    </div>
-  );
-}
 
 function TrendLegend() {
   return (
@@ -130,7 +107,7 @@ export function WaterfallChart({ steps }: { steps: WaterfallStep[] }) {
             content={({ active, payload }) => {
               const step = active ? (payload?.[0]?.payload as WaterfallStep | undefined) : undefined;
               if (!step) return null;
-              return <TooltipBox title={step.label} lines={[{ name: step.tone === "down" ? "Dikurangi" : "Jumlah", value: step.value }]} />;
+              return <TooltipBox title={step.label} lines={[{ name: step.tone === "down" ? "Dikurangi" : "Nominal", value: step.value }]} />;
             }}
           />
           <Bar dataKey="range" radius={4} maxBarSize={36}>

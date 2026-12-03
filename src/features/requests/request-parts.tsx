@@ -21,6 +21,8 @@ import {
 import { formatDate, formatDateTime, formatIDR } from "@/lib/format";
 import { Fact, FactList } from "@/features/entries/facts";
 import { KIND_LABEL, KIND_TONE } from "@/features/entries/labels";
+import { partsFromEntry, type LinePart } from "@/features/entries/line-model";
+import { LinesTable } from "@/features/entries/lines-table";
 import { useApi } from "@/features/manager/use-api";
 
 export const STATUS_CHIP: Record<RequestStatus, { label: string; tone: BadgeTone }> = {
@@ -102,6 +104,51 @@ export function useNames(manager: boolean): Names {
 
 type Field = { key: string; label: string; before: string; after: string };
 
+const sumOf = (parts: LinePart[]) => parts.reduce((sum, part) => sum + part.amount, 0);
+
+const sameParts = (a: LinePart[], b: LinePart[]) =>
+  a.length === b.length && a.every((part, index) => part.subcategoryId === b[index].subcategoryId && part.item === b[index].item && part.amount === b[index].amount);
+
+type ListChange = { before: LinePart[]; after: LinePart[]; asked: boolean; changed: boolean };
+
+/** A request without `lines` keeps the list; `lines` null or empty turns it back into one item. */
+function listChange(request: ChangeRequestListRow): ListChange | null {
+  const before = partsFromEntry(request.entry_lines ?? []);
+  const asked = request.proposed_changes !== null && "lines" in request.proposed_changes;
+  const after = asked ? partsFromEntry(request.proposed_lines ?? []) : before;
+  if (before.length === 0 && after.length === 0) return null;
+  return { before, after, asked, changed: asked && !sameParts(before, after) };
+}
+
+const NO_LIST = "Satu barang (tanpa daftar)";
+
+function ListSide({ title, parts, as = "h4" }: { title: string; parts: LinePart[]; as?: "h3" | "h4" }) {
+  const Heading = as;
+  return parts.length > 0 ? (
+    <LinesTable as={as} size="lg" title={title} parts={parts} total={sumOf(parts)} />
+  ) : (
+    <div className="flex flex-col gap-1">
+      <Heading className={as === "h3" ? "text-lg font-bold text-ink" : "text-base font-bold text-ink"}>{title}</Heading>
+      <p className="text-base text-ink">{NO_LIST}</p>
+    </div>
+  );
+}
+
+function ListBlock({ list, both }: { list: ListChange; both: boolean }) {
+  if (!both) return <ListSide as="h3" title="Daftar barang yang diminta" parts={list.after} />;
+  if (!list.changed) return <LinesTable size="lg" parts={list.before} title="Daftar barang" total={sumOf(list.before)} />;
+  return (
+    <section aria-label="Daftar barang berubah" className="-mx-3 flex flex-col gap-3 rounded-control bg-peringatan-soft px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-lg font-bold text-ink">Daftar barang</h3>
+        <Badge tone="warning">Berubah</Badge>
+      </div>
+      <ListSide title="Sebelum" parts={list.before} />
+      <ListSide title="Sesudah" parts={list.after} />
+    </section>
+  );
+}
+
 const note = (value: string | null | undefined) => (value ? value : "(kosong)");
 
 /** What the entry looks like now next to what the request would turn it into. */
@@ -111,6 +158,7 @@ function fieldsFor(request: ChangeRequestListRow, names: Names): Field[] {
   const date = (value: string | null) => (value ? formatDate(value) : "-");
   const amount = (value: number | null) => (value === null ? "-" : formatIDR(value));
 
+  const mirrored = (listChange(request)?.after.length ?? 0) > 0;
   const common: Field[] = [
     {
       key: "entry_date",
@@ -167,12 +215,16 @@ function fieldsFor(request: ChangeRequestListRow, names: Names): Field[] {
       before: request.entry_category_name ?? "-",
       after: has("category_id") ? names.category(changes.category_id ?? "") : (request.entry_category_name ?? "-"),
     },
-    {
-      key: "subcategory",
-      label: "Rincian",
-      before: request.entry_subcategory_name ?? "-",
-      after: has("subcategory_id") ? names.subcategory(changes.subcategory_id ?? "") : (request.entry_subcategory_name ?? "-"),
-    },
+    ...(mirrored
+      ? []
+      : [
+          {
+            key: "subcategory",
+            label: "Rincian",
+            before: request.entry_subcategory_name ?? "-",
+            after: has("subcategory_id") ? names.subcategory(changes.subcategory_id ?? "") : (request.entry_subcategory_name ?? "-"),
+          },
+        ]),
     ...money,
   ];
   if (request.entry_kind === "outflow") {
@@ -187,7 +239,7 @@ function fieldsFor(request: ChangeRequestListRow, names: Names): Field[] {
     }
     const moved = has("subcategory_id") && changes.subcategory_id !== request.entry_subcategory_id;
     const toPurchase = moved && names.purchase(changes.subcategory_id ?? "");
-    if (request.entry_item_name || (has("item_id") && changes.item_id) || toPurchase) {
+    if (!mirrored && (request.entry_item_name || (has("item_id") && changes.item_id) || toPurchase)) {
       const kept = request.entry_item_name ?? "-";
       fields.push({
         key: "item",
@@ -268,6 +320,7 @@ export function RequestMeta({ request }: { request: ChangeRequestListRow }): Rea
 /** The proposed entry of a `create` request; the view fills the `entry_*` columns from the proposal. */
 export function CreateDetails({ request }: { request: ChangeRequestListRow }) {
   const kind = request.entry_kind;
+  const parts = partsFromEntry(request.entry_lines ?? []);
   const items: { label: string; value: ReactNode }[] = [
     { label: "Jenis", value: <ToneTag kind={KIND_TONE[kind]} /> },
     { label: "Tanggal", value: request.entry_date ? formatDate(request.entry_date) : "-" },
@@ -278,9 +331,11 @@ export function CreateDetails({ request }: { request: ChangeRequestListRow }) {
     items.push(
       { label: "Kas", value: request.entry_account_name ?? "-" },
       { label: "Kategori", value: request.entry_category_name ?? "-" },
-      { label: "Rincian", value: request.entry_subcategory_name ?? "-" },
     );
-    if (request.entry_item_name) items.push({ label: "Nama barang", value: request.entry_item_name });
+    if (parts.length === 0) {
+      items.push({ label: "Rincian", value: request.entry_subcategory_name ?? "-" });
+      if (request.entry_item_name) items.push({ label: "Nama barang", value: request.entry_item_name });
+    }
     if (request.entry_employee_name) items.push({ label: "Untuk karyawan", value: request.entry_employee_name });
   }
   items.push({ label: "Nominal", value: <span className="tabular-nums">{request.entry_amount === null ? "-" : formatIDR(request.entry_amount)}</span> });
@@ -288,13 +343,16 @@ export function CreateDetails({ request }: { request: ChangeRequestListRow }) {
   if (kind === "outflow") items.push({ label: "Transaksi In-Out", value: request.entry_is_in_out ? "Ya" : "Tidak" });
   items.push({ label: "Pengaju", value: request.requested_by_name });
   return (
-    <FactList>
-      {items.map((item) => (
-        <Fact key={item.label} label={item.label}>
-          {item.value}
-        </Fact>
-      ))}
-    </FactList>
+    <div className="flex flex-col gap-3">
+      <FactList>
+        {items.map((item) => (
+          <Fact key={item.label} label={item.label}>
+            {item.value}
+          </Fact>
+        ))}
+      </FactList>
+      {parts.length > 0 && <LinesTable size="lg" parts={parts} title="Rincian barang" total={request.entry_amount ?? sumOf(parts)} />}
+    </div>
   );
 }
 
@@ -321,6 +379,7 @@ export function BeforeAfter({ request, names }: { request: ChangeRequestListRow;
   const voiding = request.request_type === "void";
   const isChanged = (field: Field) => !voiding && field.before !== field.after;
   const ordered = voiding ? fields : [...fields.filter(isChanged), ...fields.filter((field) => !isChanged(field))];
+  const list = listChange(request);
   return (
     <div className="flex flex-col gap-2">
       {voiding && <p className="rounded-control bg-peringatan-soft px-[12px] py-2 text-base font-bold text-peringatan">Catatan akan dihapus</p>}
@@ -375,19 +434,21 @@ export function BeforeAfter({ request, names }: { request: ChangeRequestListRow;
           );
         })}
       </dl>
+      {list && <ListBlock list={list} both />}
     </div>
   );
 }
 
 function proposedLines(changes: ProposedChanges, names: Names): { label: string; value: string }[] {
   const lines: { label: string; value: string }[] = [];
+  const listAsked = Array.isArray(changes.lines) && changes.lines.length > 0;
   if (changes.entry_date !== undefined) lines.push({ label: "Tanggal", value: formatDate(changes.entry_date) });
   if (changes.account_id !== undefined) lines.push({ label: "Kas", value: names.account(changes.account_id) });
   if (changes.source_account_id !== undefined) lines.push({ label: "Dari kas", value: names.account(changes.source_account_id) });
   if (changes.destination_account_id !== undefined) lines.push({ label: "Ke kas", value: names.account(changes.destination_account_id) });
   if (changes.category_id !== undefined) lines.push({ label: "Kategori", value: names.category(changes.category_id) });
-  if (changes.subcategory_id !== undefined) lines.push({ label: "Rincian", value: names.subcategory(changes.subcategory_id) });
-  if (changes.item_id !== undefined) lines.push({ label: "Nama barang", value: changes.item_id ? names.item(changes.item_id) : DEFAULT_ITEM });
+  if (changes.subcategory_id !== undefined && !listAsked) lines.push({ label: "Rincian", value: names.subcategory(changes.subcategory_id) });
+  if (changes.item_id !== undefined && !listAsked) lines.push({ label: "Nama barang", value: changes.item_id ? names.item(changes.item_id) : DEFAULT_ITEM });
   if (changes.employee_id !== undefined) lines.push({ label: "Untuk karyawan", value: changes.employee_id ? names.employee(changes.employee_id) : "-" });
   if (changes.amount !== undefined) lines.push({ label: "Jumlah", value: formatIDR(changes.amount) });
   if (changes.note !== undefined) lines.push({ label: "Catatan", value: note(changes.note) });
@@ -399,17 +460,24 @@ function proposedLines(changes: ProposedChanges, names: Names): { label: string;
 export function Requested({ request, names }: { request: ChangeRequestListRow; names: Names }) {
   if (request.request_type === "void") return <p className="text-base font-bold text-ink">Diminta: catatan dihapus</p>;
   const lines = proposedLines(request.proposed_changes ?? {}, names);
-  if (lines.length === 0) return null;
+  const list = listChange(request);
+  const listAsked = list !== null && list.asked;
+  if (lines.length === 0 && !listAsked) return null;
   return (
-    <div className="text-base text-ink">
-      <p className="font-bold">Perubahan yang diminta:</p>
-      <ul className="mt-1 flex flex-col gap-0.5">
-        {lines.map((line) => (
-          <li key={line.label} className="[overflow-wrap:anywhere]">
-            {line.label} menjadi {line.value}
-          </li>
-        ))}
-      </ul>
+    <div className="flex flex-col gap-3">
+      {lines.length > 0 && (
+        <div className="text-base text-ink">
+          <p className="font-bold">Perubahan yang diminta:</p>
+          <ul className="mt-1 flex flex-col gap-0.5">
+            {lines.map((line) => (
+              <li key={line.label} className="[overflow-wrap:anywhere]">
+                {line.label} menjadi {line.value}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {list && listAsked && <ListBlock list={list} both={request.status === "pending"} />}
     </div>
   );
 }

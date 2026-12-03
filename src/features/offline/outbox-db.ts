@@ -20,7 +20,11 @@ export type OutboxSummary = {
   /** The Nama barang of a Pembelian outflow and its code; missing in items queued by an older version. */
   item?: string | null;
   item_code?: "OTHERS" | null;
+  /** In order; missing for a single item and in items queued by an older version. */
+  lines?: OutboxSummaryLine[];
 };
+
+export type OutboxSummaryLine = { subcategory: string | null; item: string | null; item_code: "OTHERS" | null; amount: number };
 
 export type OutboxItem = {
   /** The client-generated entry id; resending it is idempotent on the server. */
