@@ -2,17 +2,11 @@ import { Document, Font, Image, Page, StyleSheet, Text, View, pdf } from "@react
 import { PDF_TYPE } from "@/features/manager/reports/deliver";
 import { formatDate, formatIDR } from "@/lib/format";
 import { amountInWords, discountLabel, formatPercent, formatQuantity } from "../labels";
+import { COLUMNS, FILL, INK, NAV, RULE, SOFT, VOID, type Column } from "./layout";
 import type { InvoicePdfData } from "./types";
 
 // Names and descriptions must never be split with a hyphen.
 Font.registerHyphenationCallback((word) => [word]);
-
-const INK = "#111827";
-const SOFT = "#4b5563";
-const NAV = "#152036";
-const RULE = "#d5dbe3";
-const FILL = "#eef1f5";
-const VOID = "#991b1b";
 
 // A line height on the page itself makes the fixed footer vanish, so each block carries it.
 const BODY = { fontSize: 9.5, lineHeight: 1.35 };
@@ -51,17 +45,6 @@ const styles = StyleSheet.create({
   footer: { position: "absolute", left: 40, right: 40, bottom: 26, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: SOFT },
   watermark: { position: "absolute", top: 330, left: 0, right: 0, textAlign: "center", fontSize: 80, lineHeight: 1, fontFamily: "Helvetica-Bold", color: "#f9dede", transform: "rotate(-28deg)" },
 });
-
-type Column = { label: string; width?: number; flex?: number; align?: "right" };
-
-const COLUMNS: Column[] = [
-  { label: "No", width: 24 },
-  { label: "Barang", flex: 1 },
-  { label: "Satuan", width: 56 },
-  { label: "Jumlah", width: 48, align: "right" },
-  { label: "Harga satuan", width: 100, align: "right" },
-  { label: "Subtotal", width: 106, align: "right" },
-];
 
 // A zero flex basis keeps the flexible column from following its text width.
 const cell = (column: Column) => ({

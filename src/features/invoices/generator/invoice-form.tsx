@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronUp, Download, List, Plus, Share2, UserPlus } from "lucide-react";
+import { ChevronDown, ChevronUp, Download, Eye, List, Plus, Share2, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -32,6 +32,7 @@ import {
   DUE_DAY_CHOICES,
   FIELD_ID,
   NOTE_MAX,
+  buildPreviewInvoice,
   emptyItem,
   initialState,
   noErrors,
@@ -45,6 +46,7 @@ import {
   type FormState,
   type ItemDraft,
 } from "./form-model";
+import { InvoicePreviewDialog } from "./invoice-preview";
 import { ItemsEditor } from "./items-editor";
 import { SummaryLines } from "./summary-panel";
 
@@ -126,6 +128,7 @@ export function InvoiceForm({ settings, customers, invoice, onReload, lockedReas
   const [submitting, setSubmitting] = useState<"save" | "download" | null>(null);
   const [leaving, setLeaving] = useState<((leave?: Leave) => void) | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [preview, setPreview] = useState<Invoice | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
 
   const dirty = stateKey(form) !== savedKey;
@@ -196,16 +199,11 @@ export function InvoiceForm({ settings, customers, invoice, onReload, lockedReas
     if (target) focusField(target);
   }
 
-  async function submit(afterSave: "none" | "download") {
-    if (submitting) return;
-    setFormError(null);
-    setJustSaved(null);
-    setPdfError(null);
-    setDownloaded(false);
-
+  /** The checks saving needs; showing the preview uses the same ones. On failure the page already shows what to fix. */
+  function passesChecks(): boolean {
     if (!company) {
       showError(fail("missing_company_profile").error);
-      return;
+      return false;
     }
     const check = validate(form, (userId) => {
       const manager = settings.managers.find((item) => item.user_id === userId);
@@ -214,8 +212,34 @@ export function InvoiceForm({ settings, customers, invoice, onReload, lockedReas
     setErrors(check.errors);
     if (check.firstId) {
       focusField(check.firstId);
+      return false;
+    }
+    return true;
+  }
+
+  function openPreview() {
+    if (submitting || !passesChecks()) return;
+    const customer = selectable.find((item) => item.id === form.customerId);
+    if (!customer) {
+      showError(fail("invalid_customer").error);
       return;
     }
+    setPreview(buildPreviewInvoice(form, { settings, customer, number: invoice?.number ?? "" }));
+  }
+
+  function saveFromPreview(afterSave: "none" | "download") {
+    setPreview(null);
+    void submit(afterSave);
+  }
+
+  async function submit(afterSave: "none" | "download") {
+    if (submitting) return;
+    setFormError(null);
+    setJustSaved(null);
+    setPdfError(null);
+    setDownloaded(false);
+
+    if (!passesChecks()) return;
 
     setSubmitting(afterSave === "download" ? "download" : "save");
     const result = await saveInvoice(toPayload(form, clientId, saved?.version ?? null));
@@ -264,7 +288,7 @@ export function InvoiceForm({ settings, customers, invoice, onReload, lockedReas
   const renderActions = (placement: "bar" | "panel") => {
     const busy = submitting !== null;
     const size = placement === "bar" ? "touch" : "lg";
-    return (
+    const buttons = (
       <div className={placement === "bar" ? "flex flex-wrap gap-2 [&>*:first-child]:flex-none [&>*:last-child]:flex-1" : "flex flex-wrap gap-2 [&>*]:flex-1"}>
         <Button type="submit" size={size} loading={submitting === "save"} disabled={busy && submitting !== "save"}>
           Simpan
@@ -282,6 +306,15 @@ export function InvoiceForm({ settings, customers, invoice, onReload, lockedReas
               Batal
             </ButtonLink>
           ))}
+      </div>
+    );
+    if (placement === "bar") return buttons;
+    return (
+      <div className="flex flex-col gap-2">
+        <Button size="lg" variant="secondary" icon={Eye} fullWidth disabled={busy} onClick={openPreview}>
+          Lihat preview
+        </Button>
+        {buttons}
       </div>
     );
   };
@@ -496,7 +529,10 @@ export function InvoiceForm({ settings, customers, invoice, onReload, lockedReas
             </FormCard>
 
             {!lockedReason && (
-              <div className="lg:hidden">
+              <div className="flex flex-wrap gap-2 lg:hidden">
+                <Button variant="secondary" size="touch" icon={Eye} disabled={submitting !== null} onClick={openPreview}>
+                  Lihat preview
+                </Button>
                 {dirty ? (
                   <Button variant="ghost" onClick={() => setLeaving(() => leaveToList)}>
                     Batal
@@ -537,6 +573,16 @@ export function InvoiceForm({ settings, customers, invoice, onReload, lockedReas
       <Dialog open={summaryOpen} title="Ringkasan invoice" onClose={() => setSummaryOpen(false)}>
         <SummaryLines totals={totals} options={summaryOptions} />
       </Dialog>
+
+      <InvoicePreviewDialog
+        invoice={preview}
+        logoDataUrl={company?.logo_data_url ?? null}
+        companyEmail={company?.email ?? null}
+        note={invoice ? (dirty ? "Perubahan ini belum tersimpan." : null) : "Invoice ini belum tersimpan. Nomornya dibuat otomatis saat disimpan."}
+        onClose={() => setPreview(null)}
+        onSave={() => saveFromPreview("none")}
+        onSaveAndDownload={() => saveFromPreview("download")}
+      />
 
       {/* Outside the invoice form: the dialog has its own form, and a nested submit would bubble into this one. */}
       <CustomerFormDialog

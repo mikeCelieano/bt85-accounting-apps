@@ -1,4 +1,4 @@
-import { messageFor, newId, type DiscountType, type Invoice, type InvoiceSettings, type SaveInvoicePayload } from "@/lib/api";
+import { messageFor, newId, type CompanyProfile, type Customer, type DiscountType, type Invoice, type InvoiceSettings, type SaveInvoicePayload } from "@/lib/api";
 import { MAX_AMOUNT, formatIDR, isIsoDate } from "@/lib/format";
 import { computeInvoiceTotals, type InvoiceCalcInput } from "../calc";
 
@@ -271,6 +271,71 @@ export function toPayload(state: FormState, id: string, expectedVersion: number 
         unit_price: item.unitPrice ?? 0,
       };
     }),
+  };
+}
+
+/**
+ * The invoice as it would be stored, for showing before it is saved. Call only after `validate` passed and the
+ * company profile exists. `number` is empty until the server assigns one.
+ */
+export function buildPreviewInvoice(state: FormState, context: { settings: InvoiceSettings; customer: Customer; number: string }): Invoice {
+  const { settings, customer, number } = context;
+  const company = settings.company as CompanyProfile;
+  const payload = toPayload(state, "", null);
+  const { header } = payload;
+  const totals = totalsOf(state);
+  return {
+    id: "",
+    number,
+    invoice_date: state.invoiceDate,
+    due_date: state.dueDate,
+    customer_id: customer.id,
+    customer_name: customer.name,
+    customer_address: customer.address,
+    customer_phone: customer.phone,
+    company_name: company.name,
+    company_address: company.address,
+    company_phone: company.phone,
+    signed_by: state.signedBy,
+    signer_name: settings.managers.find((manager) => manager.user_id === state.signedBy)?.name ?? "",
+    discount_enabled: state.discountOn,
+    discount_type: header.discount_type ?? null,
+    discount_percent: header.discount_percent ?? null,
+    discount_input: header.discount_input ?? null,
+    tax_enabled: state.taxOn,
+    tax_rate: totals.tax_rate,
+    shipping_enabled: state.shippingOn,
+    shipping_amount: totals.shipping_amount,
+    note: header.note ?? null,
+    subtotal: totals.subtotal,
+    discount_amount: totals.discount_amount,
+    tax_base: totals.tax_base,
+    tax_amount: totals.tax_amount,
+    grand_total: totals.grand_total,
+    status: "active",
+    payment_status: "unpaid",
+    paid_on: null,
+    paid_at: null,
+    paid_by: null,
+    paid_by_name: null,
+    void_reason: null,
+    voided_at: null,
+    voided_by: null,
+    voided_by_name: null,
+    created_at: "",
+    created_by: null,
+    created_by_name: null,
+    updated_at: "",
+    updated_by: null,
+    version: 0,
+    items: payload.items.map((item, index) => ({
+      position: index + 1,
+      description: item.description,
+      unit: item.unit ?? null,
+      quantity: item.quantity,
+      unit_price: item.unit_price,
+      line_total: totals.line_totals[index],
+    })),
   };
 }
 
