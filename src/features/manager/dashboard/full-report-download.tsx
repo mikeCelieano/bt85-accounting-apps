@@ -3,24 +3,37 @@
 import { FileSpreadsheet, FileText } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { Button } from "@/components/ui";
-import { getDashboard, getReportData, type Dashboard } from "@/lib/api";
+import { getDashboard, getReportData, type Dashboard, type DateRange } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { fullReportFileName, PDF_TYPE, XLSX_TYPE } from "../reports/deliver";
 import { BUSY_LABEL, useFileExport, type ExportJob } from "../reports/use-file-export";
 
-/** The two download buttons for the page header, and the result banner that belongs below the header. */
-/** `dashboard` is what the page already shows; the files reuse it when it is for the same period, so the numbers match what was on screen. */
+function sameWindows(dashboard: Dashboard, period: DateRange, comparison: DateRange | null): boolean {
+  const { previous_period: previous } = dashboard;
+  return (
+    dashboard.period.from === period.from &&
+    dashboard.period.to === period.to &&
+    (comparison === null || (previous.from === comparison.from && previous.to === comparison.to))
+  );
+}
+
+/**
+ * The two download buttons for the page header, and the result banner that belongs below the header. `dashboard` is
+ * what the page already shows; the files reuse it when it is for the same period and comparison, so the numbers match.
+ */
 export function useFullReportDownload({
-  from,
-  to,
+  period,
+  comparison,
   disabled,
   dashboard,
 }: {
-  from: string;
-  to: string;
+  period: DateRange;
+  /** The window the figures are set against; null for a period that is not compared. */
+  comparison: DateRange | null;
   disabled: boolean;
   dashboard: Dashboard | null;
 }): { actions: ReactNode; status: ReactNode } {
+  const { from, to } = period;
   const me = useMe();
   const { busy, run, status } = useFileExport();
   const labelId = useId();
@@ -28,11 +41,11 @@ export function useFullReportDownload({
 
   function exportAs(job: ExportJob) {
     return run(job, async () => {
-      const known = dashboard && dashboard.period.from === from && dashboard.period.to === to ? dashboard : null;
-      const [report, source] = await Promise.all([getReportData(from, to), known ? { ok: true as const, data: known } : getDashboard(from, to)]);
+      const known = dashboard && sameWindows(dashboard, period, comparison) ? dashboard : null;
+      const [report, source] = await Promise.all([getReportData(from, to), known ? { ok: true as const, data: known } : getDashboard(from, to, comparison)]);
       if (!report.ok) return report.error;
       if (!source.ok) return source.error;
-      const input = { report: report.data, dashboard: source.data, generatedAt: new Date(), author: me.name };
+      const input = { report: report.data, dashboard: source.data, comparison, generatedAt: new Date(), author: me.name };
       if (job === "pdf") {
         const { buildFullReportPdf } = await import("../full-report/export-pdf");
         return new File([await buildFullReportPdf(input)], fullReportFileName(from, to, "pdf"), { type: PDF_TYPE });

@@ -380,6 +380,7 @@ export type Breakdowns = {
 
 export type Dashboard = {
   period: DateRange;
+  /** The window every `previous` figure of this payload covers. */
   previous_period: DateRange;
   kpis: { current: Kpis; previous: Kpis };
   series: SeriesPoint[];

@@ -167,12 +167,14 @@ export function levelTakeaway(kind: CategoryKind, node: Node | null, parts: Node
   return `${top.name} paling besar: ${shareText(top.amount, total)} dari ${of}.`;
 }
 
-export function nodeTakeaway(node: Node): string {
+export function nodeTakeaway(node: Node, compared = true): string | null {
+  const top = node.children[0];
+  const largest = top ? `Paling besar: ${top.name} (${shareText(top.amount, node.amount)}).` : null;
+  if (!compared) return largest;
   const subject = subjectOf(node);
   const change = describeChange(node.amount, node.previousAmount);
   const moved = change.direction === "none" ? `${subject} baru ada di periode ini.` : `${subject} ${change.text}.`;
-  const top = node.children[0];
-  return top ? `${moved} Paling besar: ${top.name} (${shareText(top.amount, node.amount)}).` : moved;
+  return largest ? `${moved} ${largest}` : moved;
 }
 
 /** A category is counted against the whole only; anything below it also against its parent. */

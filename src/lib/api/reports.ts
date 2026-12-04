@@ -6,6 +6,7 @@ import type {
   CategoryKind,
   Dashboard,
   DashboardFocus,
+  DateRange,
   FullBackup,
   KasReport,
   KasReportGranularity,
@@ -13,9 +14,14 @@ import type {
   TodaySummary,
 } from "./types";
 
-/** Ranges are limited to 400 days (`invalid_range`). Manager only. */
-export function getDashboard(from: string, to: string): Promise<ApiResult<Dashboard>> {
-  return callRpc<Dashboard>("get_dashboard", { p_from: from, p_to: to }, REPORT_TIMEOUT_MS);
+const compareArgs = (compare?: DateRange | null) => (compare ? { p_prev_from: compare.from, p_prev_to: compare.to } : {});
+
+/**
+ * Ranges are limited to 400 days (`invalid_range`). Every `previous` figure covers `compare`; without it, the same
+ * number of days just before `from`. Manager only.
+ */
+export function getDashboard(from: string, to: string, compare?: DateRange | null): Promise<ApiResult<Dashboard>> {
+  return callRpc<Dashboard>("get_dashboard", { p_from: from, p_to: to, ...compareArgs(compare) }, REPORT_TIMEOUT_MS);
 }
 
 /**
@@ -26,6 +32,7 @@ export function getDashboardFocus(
   from: string,
   to: string,
   selection: { kind: CategoryKind; categoryId: string; subcategoryId?: string | null; itemId?: string | null },
+  compare?: DateRange | null,
 ): Promise<ApiResult<DashboardFocus>> {
   return callRpc<DashboardFocus>(
     "get_dashboard_focus",
@@ -36,6 +43,7 @@ export function getDashboardFocus(
       p_category_id: selection.categoryId,
       p_subcategory_id: selection.subcategoryId ?? null,
       p_item_id: selection.itemId ?? null,
+      ...compareArgs(compare),
     },
     REPORT_TIMEOUT_MS,
   );

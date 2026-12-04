@@ -125,6 +125,7 @@ export function DonutCard({
   tree,
   path,
   selected,
+  compared,
   onOpen,
   onPick,
   onUp,
@@ -135,6 +136,7 @@ export function DonutCard({
   tree: Tree;
   path: Path;
   selected: string | null;
+  compared: boolean;
   onOpen: (node: Node) => void;
   onPick: (node: Node) => void;
   onUp: (depth: number) => void;
@@ -190,8 +192,7 @@ export function DonutCard({
     node.name,
     formatIDR(node.amount),
     shareText(node.amount, total),
-    formatIDR(node.previousAmount),
-    changeText(node.amount, node.previousAmount),
+    ...(compared ? [formatIDR(node.previousAmount), changeText(node.amount, node.previousAmount)] : []),
   ]);
 
   return (
@@ -261,8 +262,13 @@ export function DonutCard({
           {showTable && (
             <ChartTable
               id={tableId}
-              caption={`${levelName}: setiap bagian dengan periode sebelumnya`}
-              columns={[{ header: "Nama" }, { header: "Nominal", numeric: true }, { header: "Bagian", numeric: true }, { header: "Periode sebelumnya", numeric: true }, { header: "Perubahan", numeric: true }]}
+              caption={compared ? `${levelName}: setiap bagian dengan periode sebelumnya` : `${levelName}: setiap bagian`}
+              columns={[
+                { header: "Nama" },
+                { header: "Nominal", numeric: true },
+                { header: "Bagian", numeric: true },
+                ...(compared ? [{ header: "Periode sebelumnya", numeric: true }, { header: "Perubahan", numeric: true }] : []),
+              ]}
               rows={tableRows}
             />
           )}

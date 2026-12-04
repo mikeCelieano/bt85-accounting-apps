@@ -1,13 +1,20 @@
-import type { BreakdownRow, Breakdowns, Dashboard, ItemTotal, Kpis, ReportData, ReportOutflow, SalesPerformanceRow } from "@/lib/api";
+import type { BreakdownRow, Breakdowns, Dashboard, DateRange, ItemTotal, Kpis, ReportData, ReportOutflow, SalesPerformanceRow } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { isLinked, lacksRate } from "../dashboard/sales";
+import { comparableRows, isLinked, lacksRate } from "../dashboard/sales";
 
 export const REPORT_TITLE = "Laporan Keuangan BT85";
 
-/** `dashboard` is the same period read for the Dasbor: it carries the incentives and the breakdown with the period before. */
-export type FullReportInput = { report: ReportData; dashboard: Dashboard; generatedAt: Date; author: string };
+/**
+ * `dashboard` is the same period read for the Dasbor: it carries the incentives and the breakdown with the period before.
+ * `comparison` is that period before, or null when the period is not compared and the files leave the comparison out.
+ */
+export type FullReportInput = { report: ReportData; dashboard: Dashboard; comparison: DateRange | null; generatedAt: Date; author: string };
 
 export const periodText = (report: ReportData) => `Periode: ${formatDate(report.period.from)} sampai ${formatDate(report.period.to)}`;
+
+export const comparisonText = (comparison: DateRange) => `Dibandingkan dengan: ${formatDate(comparison.from)} sampai ${formatDate(comparison.to)}`;
+
+export const salesPerformance = ({ dashboard, comparison }: FullReportInput): SalesPerformanceRow[] => comparableRows(dashboard.sales_performance ?? [], comparison !== null);
 
 export type SummaryRow = { label: string; value: number | null; kind: "money" | "ratio"; strong?: boolean };
 

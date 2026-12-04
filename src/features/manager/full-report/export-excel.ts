@@ -1,7 +1,20 @@
 import type { Workbook } from "exceljs";
 import { formatDateTime } from "@/lib/format";
 import { addReportSheet, addTable, DATE_FORMAT, dayCell, IDR_FORMAT, newWorkbook, PERCENT_FORMAT, toBlob, type Column, type SheetRow } from "../reports/excel";
-import { breakdownLines, outflowSheetRows, periodText, purchaseItemRows, REPORT_TITLE, revenueSources, salesIncentiveRows, summaryRows, type FullReportInput, type ShareRow } from "./model";
+import {
+  breakdownLines,
+  comparisonText,
+  outflowSheetRows,
+  periodText,
+  purchaseItemRows,
+  REPORT_TITLE,
+  revenueSources,
+  salesIncentiveRows,
+  salesPerformance,
+  summaryRows,
+  type FullReportInput,
+  type ShareRow,
+} from "./model";
 
 const money = (header: string, width = 22): Column => ({ header, width, format: IDR_FORMAT, align: "right" });
 const share: Column = { header: "Bagian", width: 12, format: PERCENT_FORMAT, align: "right" };
@@ -9,6 +22,7 @@ const text = (header: string, width: number): Column => ({ header, width });
 const orDash = (value: number | null) => (value === null ? "-" : value);
 const RATE_FORMAT = '0.00"%"';
 const changeFormat = (value: number | string) => (typeof value === "number" ? PERCENT_FORMAT : undefined);
+const CHANGE_COLUMN: Column = { header: "Perubahan", width: 14, align: "right" };
 
 function sharesSheet(workbook: Workbook, input: FullReportInput, options: { name: string; title: string; first: string; rows: ShareRow[]; total: number }) {
   const rows: SheetRow[] = options.rows.map((row) => ({ values: [row.name, row.amount, orDash(row.share)] }));
@@ -23,8 +37,9 @@ function sharesSheet(workbook: Workbook, input: FullReportInput, options: { name
 }
 
 export async function buildFullReportWorkbook(input: FullReportInput): Promise<Blob> {
-  const { report, generatedAt, author } = input;
+  const { report, comparison, generatedAt, author } = input;
   const { kpis, breakdowns, balances } = report;
+  const comparisonMeta = comparison ? [comparisonText(comparison)] : [];
   const workbook = await newWorkbook();
 
   addReportSheet(workbook, {
@@ -40,17 +55,16 @@ export async function buildFullReportWorkbook(input: FullReportInput): Promise<B
   });
 
   sharesSheet(workbook, input, { name: "Pendapatan", title: "Pendapatan per sumber", first: "Sumber", rows: revenueSources(breakdowns, kpis.revenue), total: kpis.revenue });
-  const sales = salesIncentiveRows(input.dashboard.sales_performance ?? []);
+  const sales = salesIncentiveRows(salesPerformance(input));
   addReportSheet(workbook, {
     name: "Sales TO & insentif",
     title: "Sales TO per sales dan insentifnya",
-    meta: [periodText(report), "Insentif dihitung dari rate yang berlaku di tanggal tiap catatan."],
+    meta: [periodText(report), ...comparisonMeta, "Insentif dihitung dari rate yang berlaku di tanggal tiap catatan."],
     columns: [
       text("Karyawan", 26),
       text("Nama sales", 24),
       money("Sales TO"),
-      money("Periode sebelumnya"),
-      { header: "Perubahan", width: 14, align: "right" },
+      ...(comparison ? [money("Periode sebelumnya"), CHANGE_COLUMN] : []),
       share,
       { header: "Rate", width: 10, format: RATE_FORMAT, align: "right" },
       money("Insentif"),
@@ -58,10 +72,10 @@ export async function buildFullReportWorkbook(input: FullReportInput): Promise<B
     ],
     rows: [
       ...sales.rows.map((row) => ({
-        values: [row.employee, row.salesName, row.amount, row.previous, row.change, orDash(row.share), orDash(row.rate), orDash(row.incentive), row.note],
-        formats: [undefined, undefined, undefined, undefined, changeFormat(row.change)],
+        values: [row.employee, row.salesName, row.amount, ...(comparison ? [row.previous, row.change] : []), orDash(row.share), orDash(row.rate), orDash(row.incentive), row.note],
+        formats: comparison ? [undefined, undefined, undefined, undefined, changeFormat(row.change)] : undefined,
       })),
-      { values: ["Total", "", sales.amount, sales.previous, "", sales.amount > 0 ? 1 : "-", "", orDash(sales.incentive), ""], emphasis: true },
+      { values: ["Total", "", sales.amount, ...(comparison ? [sales.previous, ""] : []), sales.amount > 0 ? 1 : "-", "", orDash(sales.incentive), ""], emphasis: true },
     ],
   });
 
@@ -79,11 +93,19 @@ export async function buildFullReportWorkbook(input: FullReportInput): Promise<B
   addReportSheet(workbook, {
     name: "Rincian per kategori",
     title: "Pemasukan dan pengeluaran per kategori, rincian, dan nama barang",
-    meta: [periodText(report), "Satu pembelian dengan beberapa barang dibagi per barang."],
-    columns: [text("Jenis", 14), text("Kategori", 22), text("Rincian", 26), text("Nama barang", 26), money("Nominal"), { header: "Catatan", width: 10, align: "right" }, money("Periode sebelumnya"), { header: "Perubahan", width: 14, align: "right" }],
+    meta: [periodText(report), ...comparisonMeta, "Satu pembelian dengan beberapa barang dibagi per barang."],
+    columns: [
+      text("Jenis", 14),
+      text("Kategori", 22),
+      text("Rincian", 26),
+      text("Nama barang", 26),
+      money("Nominal"),
+      { header: "Catatan", width: 10, align: "right" },
+      ...(comparison ? [money("Periode sebelumnya"), CHANGE_COLUMN] : []),
+    ],
     rows: breakdownLines(input.dashboard.breakdown ?? []).map((row) => ({
-      values: [row.kind, row.category, row.subcategory, row.item, row.amount, row.count, row.previous, row.change],
-      formats: [undefined, undefined, undefined, undefined, undefined, undefined, undefined, changeFormat(row.change)],
+      values: [row.kind, row.category, row.subcategory, row.item, row.amount, row.count, ...(comparison ? [row.previous, row.change] : [])],
+      formats: comparison ? [undefined, undefined, undefined, undefined, undefined, undefined, undefined, changeFormat(row.change)] : undefined,
       emphasis: row.level === "category",
     })),
   });

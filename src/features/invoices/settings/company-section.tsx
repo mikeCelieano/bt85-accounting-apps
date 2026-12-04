@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useId, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Banner, Button, cn, FieldError, FileButton, TextArea, TextField, useToast } from "@/components/ui";
 import { getInvoiceSettings, messageFor, saveCompanyProfile, type ApiErrorKey, type CompanyProfile } from "@/lib/api";
 import { useSession } from "@/lib/auth";
@@ -32,7 +32,7 @@ const FAILURES: Partial<Record<ApiErrorKey, string>> = {
 
 const EMAIL_MESSAGE = "Alamat email belum benar. Contoh: nama@contoh.com.";
 
-const CONFLICT = "Profil perusahaan baru saja diubah orang lain. Data terbaru sudah dimuat, periksa lalu simpan lagi.";
+const CONFLICT = "Profil perusahaan baru saja diubah orang lain. Data terbaru sudah dimuat. Kalau masih perlu, ubah lagi lalu simpan.";
 
 function problems(fields: Fields): FieldErrors {
   const name = fields.name.trim();
@@ -61,10 +61,12 @@ export function CompanySection({ company }: { company: CompanyProfile | null }) 
   const phoneRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const refs = { name: nameRef, address: addressRef, phone: phoneRef, email: emailRef };
+  const unchangedHintId = useId();
 
   const initial = fieldsOf(stored);
   const logoChanged = logo !== (stored?.logo_data_url ?? null);
   const dirty = logoChanged || ORDER.some((key) => fields[key] !== initial[key]);
+  const showUnchanged = stored !== null && !dirty && !busy;
   useDirtyForm(dirty);
 
   const change = (key: FieldKey) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -102,7 +104,7 @@ export function CompanySection({ company }: { company: CompanyProfile | null }) 
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !dirty) return;
     const found = problems(fields);
     setErrors(found);
     const first = ORDER.find((key) => found[key]);
@@ -225,10 +227,23 @@ export function CompanySection({ company }: { company: CompanyProfile | null }) 
         </div>
 
         {failure && <Banner tone="danger">{failure}</Banner>}
-        <div>
-          <Button type="submit" size="lg" loading={busy} loadingLabel="Menyimpan…" className="w-full sm:w-auto">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+          <Button
+            type="submit"
+            size="lg"
+            loading={busy}
+            loadingLabel="Menyimpan…"
+            aria-disabled={!dirty || undefined}
+            aria-describedby={showUnchanged ? unchangedHintId : undefined}
+            className="w-full sm:w-auto"
+          >
             Simpan profil
           </Button>
+          {showUnchanged && (
+            <p id={unchangedHintId} className="text-base text-ink-soft">
+              Belum ada perubahan untuk disimpan.
+            </p>
+          )}
         </div>
       </form>
     </Section>

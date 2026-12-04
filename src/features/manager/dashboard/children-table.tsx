@@ -5,7 +5,7 @@ import { ChangeFigure } from "./change";
 const HEAD = "px-3 py-2 font-bold text-ink";
 
 /** The parts of the selection, a table from md up and a list below it; no border of its own because the panel is the card. */
-export function ChildrenTable({ node, goodWhenUp }: { node: Node; goodWhenUp: boolean }) {
+export function ChildrenTable({ node, goodWhenUp, compared }: { node: Node; goodWhenUp: boolean; compared: boolean }) {
   const label = `Isi ${node.name}`;
   return (
     <>
@@ -16,7 +16,7 @@ export function ChildrenTable({ node, goodWhenUp }: { node: Node; goodWhenUp: bo
             <th scope="col" className={`${HEAD} text-left`}>
               Nama
             </th>
-            {["Nominal", "Bagian", "Catatan", "Perubahan"].map((header) => (
+            {["Nominal", "Bagian", "Catatan", ...(compared ? ["Perubahan"] : [])].map((header) => (
               <th key={header} scope="col" className={`${HEAD} text-right`}>
                 {header}
               </th>
@@ -30,9 +30,11 @@ export function ChildrenTable({ node, goodWhenUp }: { node: Node; goodWhenUp: bo
               <td className="whitespace-nowrap px-3 py-2 text-right font-bold tabular-nums text-ink">{formatIDR(row.amount)}</td>
               <td className="px-3 py-2 text-right font-bold tabular-nums text-ink">{shareText(row.amount, node.amount)}</td>
               <td className="px-3 py-2 text-right font-bold tabular-nums text-ink">{row.count}</td>
-              <td className="px-3 py-2 text-right">
-                <ChangeFigure current={row.amount} previous={row.previousAmount} goodWhenUp={goodWhenUp} />
-              </td>
+              {compared && (
+                <td className="px-3 py-2 text-right">
+                  <ChangeFigure current={row.amount} previous={row.previousAmount} goodWhenUp={goodWhenUp} />
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -42,7 +44,7 @@ export function ChildrenTable({ node, goodWhenUp }: { node: Node; goodWhenUp: bo
             <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatIDR(node.amount)}</td>
             <td />
             <td className="px-3 py-2 text-right tabular-nums">{node.count}</td>
-            <td />
+            {compared && <td />}
           </tr>
         </tfoot>
       </table>
@@ -55,8 +57,13 @@ export function ChildrenTable({ node, goodWhenUp }: { node: Node; goodWhenUp: bo
               <span className="max-w-[60%] shrink-0 text-right text-lg font-bold leading-snug tabular-nums text-ink [overflow-wrap:anywhere]">{formatIDR(row.amount)}</span>
             </div>
             <p className="text-ink-soft">
-              Bagian: <span className="font-bold text-ink">{shareText(row.amount, node.amount)}</span> · Catatan: <span className="font-bold text-ink">{row.count}</span> · Perubahan:{" "}
-              <ChangeFigure current={row.amount} previous={row.previousAmount} goodWhenUp={goodWhenUp} />
+              Bagian: <span className="font-bold text-ink">{shareText(row.amount, node.amount)}</span> · Catatan: <span className="font-bold text-ink">{row.count}</span>
+              {compared && (
+                <>
+                  {" "}
+                  · Perubahan: <ChangeFigure current={row.amount} previous={row.previousAmount} goodWhenUp={goodWhenUp} />
+                </>
+              )}
             </p>
           </li>
         ))}

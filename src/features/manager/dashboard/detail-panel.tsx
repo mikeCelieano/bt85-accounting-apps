@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, cn, Skeleton } from "@/components/ui";
-import type { CategoryKind } from "@/lib/api";
+import type { CategoryKind, DateRange } from "@/lib/api";
 import { formatDate, formatIDR } from "@/lib/format";
 import { ErrorBanner } from "../ui";
 import { BarList, ChartTable } from "./chart-card";
@@ -32,13 +32,16 @@ export function DetailPanel({
   tree,
   node,
   period,
+  compare,
   focusTick,
   onClose,
   className,
 }: {
   tree: Tree;
   node: Node;
-  period: { from: string; to: string };
+  period: DateRange;
+  /** The window the figures are set against; null when the period is not compared. */
+  compare: DateRange | null;
   /** Goes up each time the person picks something, so the panel takes the view and the focus; a reload does not. */
   focusTick: number;
   onClose: () => void;
@@ -46,12 +49,18 @@ export function DetailPanel({
 }) {
   const kind: CategoryKind = tree.kind;
   const goodWhenUp = kind === "inflow";
+  const compared = compare !== null;
   const headingId = useId();
   const tableId = useId();
   const [showTable, setShowTable] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
-  const request: FocusRequest = useMemo(() => ({ from: period.from, to: period.to, kind, path: pathOf(node) }), [period.from, period.to, kind, node]);
+  const compareFrom = compare?.from;
+  const compareTo = compare?.to;
+  const request: FocusRequest = useMemo(
+    () => ({ from: period.from, to: period.to, compare: compareFrom && compareTo ? { from: compareFrom, to: compareTo } : null, kind, path: pathOf(node) }),
+    [period.from, period.to, compareFrom, compareTo, kind, node],
+  );
   const focus = useFocus(request);
   const shown = focus.data ?? focus.previous;
   const dimmed = focus.loading && shown !== null;
@@ -65,6 +74,7 @@ export function DetailPanel({
   }, [focusTick]);
 
   const bars = useMemo(() => (shown ? focusPoints(shown.daily, period.from, period.to) : null), [shown, period.from, period.to]);
+  const takeaway = nodeTakeaway(node, compared);
   const peak = bars?.points.reduce((top, point) => (point.amount > top.amount ? point : top), bars.points[0]);
   const total = shown ? shown.by_account.reduce((sum, account) => sum + account.amount, 0) : 0;
 
@@ -84,7 +94,7 @@ export function DetailPanel({
         </Button>
       </div>
 
-      <p className="mt-2 text-base font-bold text-ink [text-wrap:pretty]">{nodeTakeaway(node)}</p>
+      {takeaway && <p className="mt-2 text-base font-bold text-ink [text-wrap:pretty]">{takeaway}</p>}
       {shown?.largest ? (
         <p className={cn("mt-1 text-base text-ink", dimmed && "opacity-60")}>
           Transaksi terbesar: <span className="font-bold tabular-nums">{formatIDR(shown.largest.amount)}</span> pada {formatDate(shown.largest.entry_date)} ({shown.largest.account_name}).
@@ -96,18 +106,22 @@ export function DetailPanel({
       <dl aria-label="Ringkasan pilihan" className="mt-3 grid grid-cols-1 gap-x-6 gap-y-3 border-y border-line py-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile label="Total">
           <dd className="text-lg font-bold tabular-nums text-ink [overflow-wrap:anywhere]">{formatIDR(node.amount)}</dd>
-          <dd>
-            <ChangeNote current={node.amount} previous={node.previousAmount} goodWhenUp={goodWhenUp} />
-          </dd>
+          {compared && (
+            <dd>
+              <ChangeNote current={node.amount} previous={node.previousAmount} goodWhenUp={goodWhenUp} />
+            </dd>
+          )}
         </Tile>
         <Tile label="Bagian">
           <dd className="text-base font-bold text-ink [overflow-wrap:anywhere]">{shareLine(node, tree)}</dd>
         </Tile>
         <Tile label="Jumlah transaksi">
           <dd className="text-lg font-bold tabular-nums text-ink">{node.count}</dd>
-          <dd>
-            <ChangeNote current={node.count} previous={node.previousCount} goodWhenUp={goodWhenUp} />
-          </dd>
+          {compared && (
+            <dd>
+              <ChangeNote current={node.count} previous={node.previousCount} goodWhenUp={goodWhenUp} />
+            </dd>
+          )}
         </Tile>
         <Tile label="Rata-rata per transaksi">
           <dd className="text-lg font-bold tabular-nums text-ink [overflow-wrap:anywhere]">{node.count > 0 ? formatIDR(Math.round(node.amount / node.count)) : "–"}</dd>
@@ -157,7 +171,7 @@ export function DetailPanel({
       {node.children.length > 0 && (
         <div className="mt-4">
           <h4 className="mb-2 text-base font-bold text-ink">Isi</h4>
-          <ChildrenTable node={node} goodWhenUp={goodWhenUp} />
+          <ChildrenTable node={node} goodWhenUp={goodWhenUp} compared={compared} />
         </div>
       )}
     </section>

@@ -1,61 +1,95 @@
-import { addDaysISO, startOfPrevMonthISO } from "@/lib/format";
-
-export type PresetId =
-  | "today"
-  | "yesterday"
-  | "week"
-  | "month"
-  | "last-month"
-  | "quarter"
-  | "year"
-  | "custom";
+import { formatDateSafe, MONTH_NAMES } from "@/lib/format";
 
 export type Period = { from: string; to: string };
 
-export const PRESET_LABELS: Record<PresetId, string> = {
-  today: "Hari ini",
-  yesterday: "Kemarin",
-  week: "7 hari terakhir",
-  month: "Bulan ini",
-  "last-month": "Bulan lalu",
-  quarter: "3 bulan terakhir",
-  year: "Tahun ini",
-  custom: "Pilih tanggal",
-};
+export type PeriodMode = "month" | "year" | "custom";
 
-export const REPORT_PRESETS: PresetId[] = ["month", "last-month", "week", "quarter", "year", "custom"];
+export type PeriodSelection = { mode: PeriodMode; year: number; month: number; custom: Period };
+
+export const PERIOD_MODES: { value: PeriodMode; label: string }[] = [
+  { value: "month", label: "Per bulan" },
+  { value: "year", label: "Per tahun" },
+  { value: "custom", label: "Pilih tanggal" },
+];
+
+/** The first year with recorded entries. */
+export const FIRST_YEAR = 2026;
 
 const MAX_PERIOD_DAYS = 400;
 
-const startOfMonth = (iso: string) => `${iso.slice(0, 8)}01`;
+const pad = (value: number, width = 2) => String(value).padStart(width, "0");
+const isoDate = (year: number, month: number, day: number) => `${pad(year, 4)}-${pad(month)}-${pad(day)}`;
+const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+const calendarMonth = (year: number, month: number): Period => ({ from: isoDate(year, month, 1), to: isoDate(year, month, daysInMonth(year, month)) });
+const calendarYear = (year: number): Period => ({ from: isoDate(year, 1, 1), to: isoDate(year, 12, 31) });
+const upTo = (period: Period, today: string): Period => ({ from: period.from, to: period.to < today ? period.to : today });
 
-function startOfMonthsAgo(iso: string, months: number): string {
-  let start = startOfMonth(iso);
-  for (let i = 0; i < months; i += 1) start = startOfPrevMonthISO(start);
-  return start;
+const yearOfDate = (date: string) => Number(date.slice(0, 4));
+const monthOfDate = (date: string) => Number(date.slice(5, 7));
+
+export function initialSelection(today: string): PeriodSelection {
+  return { mode: "month", year: yearOfDate(today), month: monthOfDate(today), custom: { from: today, to: today } };
 }
 
-export function resolvePreset(preset: PresetId, today: string, custom: Period): Period {
-  switch (preset) {
-    case "today":
-      return { from: today, to: today };
-    case "yesterday": {
-      const day = addDaysISO(today, -1);
-      return { from: day, to: day };
-    }
-    case "week":
-      return { from: addDaysISO(today, -6), to: today };
+/** The period on screen: a running month or year stops today. */
+export function resolvePeriod(selection: PeriodSelection, today: string): Period {
+  switch (selection.mode) {
     case "month":
-      return { from: startOfMonth(today), to: today };
-    case "last-month":
-      return { from: startOfPrevMonthISO(today), to: addDaysISO(startOfMonth(today), -1) };
-    case "quarter":
-      return { from: startOfMonthsAgo(today, 2), to: today };
+      return upTo(calendarMonth(selection.year, selection.month), today);
     case "year":
-      return { from: `${today.slice(0, 4)}-01-01`, to: today };
+      return upTo(calendarYear(selection.year), today);
     case "custom":
-      return custom;
+      return selection.custom;
   }
+}
+
+/** A month or year is always set against the whole calendar month or year before it; a custom range is not compared. */
+export function comparisonPeriod(selection: PeriodSelection): Period | null {
+  switch (selection.mode) {
+    case "month":
+      return selection.month === 1 ? calendarMonth(selection.year - 1, 12) : calendarMonth(selection.year, selection.month - 1);
+    case "year":
+      return calendarYear(selection.year - 1);
+    case "custom":
+      return null;
+  }
+}
+
+/** Newest first. */
+export function yearOptions(today: string): number[] {
+  const current = yearOfDate(today);
+  const options: number[] = [];
+  for (let year = current; year >= Math.min(FIRST_YEAR, current); year -= 1) options.push(year);
+  return options;
+}
+
+/** January to December, and in the current year only up to this month. */
+export function monthOptions(year: number, today: string): { value: number; label: string }[] {
+  const last = year === yearOfDate(today) ? monthOfDate(today) : 12;
+  return MONTH_NAMES.slice(0, last).map((label, index) => ({ value: index + 1, label }));
+}
+
+export function selectMode(selection: PeriodSelection, mode: PeriodMode, today: string): PeriodSelection {
+  if (mode === "custom" && selection.mode !== "custom") return { ...selection, mode, custom: resolvePeriod(selection, today) };
+  return { ...selection, mode };
+}
+
+/** A month that does not exist yet in the chosen year moves back to the latest one that does. */
+export function selectYear(selection: PeriodSelection, year: number, today: string): PeriodSelection {
+  const years = yearOptions(today);
+  const chosen = Math.min(Math.max(year, years[years.length - 1]), years[0]);
+  const months = monthOptions(chosen, today);
+  return { ...selection, year: chosen, month: Math.min(selection.month, months[months.length - 1].value) };
+}
+
+export function selectMonth(selection: PeriodSelection, month: number, today: string): PeriodSelection {
+  const months = monthOptions(selection.year, today);
+  return { ...selection, month: Math.min(Math.max(month, 1), months[months.length - 1].value) };
+}
+
+/** "01/11/2026 sampai 30/11/2026"; a single day is one date. */
+export function describePeriod(period: Period): string {
+  return period.from === period.to ? formatDateSafe(period.from) : `${formatDateSafe(period.from)} sampai ${formatDateSafe(period.to)}`;
 }
 
 export function daysBetween(from: string, to: string): number {

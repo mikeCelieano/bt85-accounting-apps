@@ -2,7 +2,7 @@ import { formatDateTime, formatIDR } from "@/lib/format";
 import { formatRatio } from "../numbers";
 import { renderSectionsPdf, type PdfColumn } from "../reports/pdf-kit";
 import { formatRate } from "../dashboard/sales";
-import { expenseLines, periodText, REPORT_TITLE, revenueSources, salesIncentiveRows, summaryRows, type FullReportInput, type ShareRow } from "./model";
+import { expenseLines, periodText, REPORT_TITLE, revenueSources, salesIncentiveRows, salesPerformance, summaryRows, type FullReportInput, type ShareRow } from "./model";
 
 const shareColumns = (first: string): PdfColumn[] => [
   { label: first, flex: 1 },
@@ -12,9 +12,10 @@ const shareColumns = (first: string): PdfColumn[] => [
 
 const shareCells = (row: ShareRow) => [row.name, formatIDR(row.amount), formatRatio(row.share)];
 
-export function buildFullReportPdf({ report, dashboard, generatedAt, author }: FullReportInput): Promise<Blob> {
+export function buildFullReportPdf(input: FullReportInput): Promise<Blob> {
+  const { report, generatedAt, author } = input;
   const { kpis, breakdowns, balances } = report;
-  const sales = salesIncentiveRows(dashboard.sales_performance ?? []);
+  const sales = salesIncentiveRows(salesPerformance(input));
 
   return renderSectionsPdf({
     title: REPORT_TITLE,

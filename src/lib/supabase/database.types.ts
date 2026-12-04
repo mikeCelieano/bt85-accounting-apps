@@ -759,10 +759,10 @@ isOneToOne: false
 { Args: { "p_id": string }; Returns: Json
                            },
 "get_dashboard":
-{ Args: { "p_from": string,"p_to": string }; Returns: Json
+{ Args: { "p_from": string,"p_prev_from"?: string,"p_prev_to"?: string,"p_to": string }; Returns: Json
                            },
 "get_dashboard_focus":
-{ Args: { "p_category_id": string,"p_from": string,"p_item_id"?: string,"p_kind": string,"p_subcategory_id"?: string,"p_to": string }; Returns: Json
+{ Args: { "p_category_id": string,"p_from": string,"p_item_id"?: string,"p_kind": string,"p_prev_from"?: string,"p_prev_to"?: string,"p_subcategory_id"?: string,"p_to": string }; Returns: Json
                            },
 "get_entry_history":
 { Args: { "p_id": string,"p_kind": string }; Returns: Json

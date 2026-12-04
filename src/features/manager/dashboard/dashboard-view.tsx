@@ -3,12 +3,11 @@
 import dynamic from "next/dynamic";
 import { useMemo, type ReactNode } from "react";
 import { Badge, cn, DataTable, EmptyState, PageHeader, Skeleton, SummaryStrip } from "@/components/ui";
-import { fail, getDashboard, type AccountBalance, type Dashboard, type EmployeeTotal, type Kpis } from "@/lib/api";
+import { fail, getDashboard, type AccountBalance, type Dashboard, type DateRange, type EmployeeTotal, type Kpis } from "@/lib/api";
 import { useMe } from "@/lib/auth";
 import { formatDate, formatIDR } from "@/lib/format";
 import { percent, ratio } from "../numbers";
 import { PeriodPicker, usePeriodState } from "../period-picker";
-import { REPORT_PRESETS } from "../period";
 import { ErrorBanner } from "../ui";
 import { useApi } from "../use-api";
 import { BreakdownSection } from "./breakdown-section";
@@ -35,7 +34,8 @@ function KpiTile({
 }: {
   label: string;
   current: number;
-  previous: number;
+  /** Absent when the period is not compared. */
+  previous?: number;
   goodWhenUp: boolean;
   margin?: { label: string; now: number | null; before: number | null };
 }) {
@@ -52,9 +52,11 @@ function KpiTile({
         )}
       </dt>
       <dd className="col-span-2 row-start-2 text-2xl font-bold tabular-nums text-ink [overflow-wrap:anywhere]">{formatIDR(current)}</dd>
-      <dd className="col-span-2 row-start-3 @min-[20rem]:col-span-1 @min-[20rem]:col-start-2 @min-[20rem]:row-start-1 @min-[20rem]:text-right">
-        <ChangeNote current={current} previous={previous} goodWhenUp={goodWhenUp} className="@min-[20rem]:justify-end" />
-      </dd>
+      {previous !== undefined && (
+        <dd className="col-span-2 row-start-3 @min-[20rem]:col-span-1 @min-[20rem]:col-start-2 @min-[20rem]:row-start-1 @min-[20rem]:text-right">
+          <ChangeNote current={current} previous={previous} goodWhenUp={goodWhenUp} className="@min-[20rem]:justify-end" />
+        </dd>
+      )}
       {margin && margin.now !== null && (
         <dd className="col-span-2 row-start-4 text-base text-ink-soft">
           {margin.label}: <span className="font-bold">{percent(margin.now)}%</span>
@@ -92,7 +94,7 @@ const SHARE_COLUMNS = (valueHeader: string) => [
   { header: "Bagian", numeric: true },
 ];
 
-function Charts({ dashboard }: { dashboard: Dashboard }) {
+function Charts({ dashboard, compare }: { dashboard: Dashboard; compare: DateRange | null }) {
   const { kpis, series, breakdowns, balances, period } = dashboard;
   const employeeRows = dashboard.by_employee ?? [];
   const current = kpis.current;
@@ -143,7 +145,7 @@ function Charts({ dashboard }: { dashboard: Dashboard }) {
         <TrendChart points={trend.points} />
       </ChartCard>
 
-      <BreakdownSection dashboard={dashboard} />
+      <BreakdownSection dashboard={dashboard} compare={compare} />
 
       <ChartCard
         wide={!showWeekdays}
@@ -205,23 +207,23 @@ function Charts({ dashboard }: { dashboard: Dashboard }) {
 
 export function DashboardView() {
   const me = useMe();
-  const state = usePeriodState("month", me.today);
-  const { period, problem } = state;
-  const key = `${period.from}|${period.to}|${problem ?? ""}`;
+  const state = usePeriodState(me.today);
+  const { period, comparison, problem } = state;
+  const key = `${period.from}|${period.to}|${comparison?.from ?? ""}|${comparison?.to ?? ""}|${problem ?? ""}`;
 
-  const dashboard = useApi(() => (problem ? Promise.resolve(fail("invalid_range")) : getDashboard(period.from, period.to)), key);
+  const dashboard = useApi(() => (problem ? Promise.resolve(fail("invalid_range")) : getDashboard(period.from, period.to, comparison)), key);
   const data = dashboard.data;
-  const download = useFullReportDownload({ from: period.from, to: period.to, disabled: Boolean(problem), dashboard: data ?? null });
+  const download = useFullReportDownload({ period, comparison, disabled: Boolean(problem), dashboard: data ?? null });
   const k = data?.kpis.current;
-  const p = data?.kpis.previous;
+  const p = comparison && data ? data.kpis.previous : null;
   useClearDrill(Boolean(k && k.total_inflow === 0 && k.total_outflow === 0));
 
   return (
     <div>
-      <PageHeader title="Dasbor" description="Angka usaha Anda, dibandingkan dengan periode sebelumnya." actions={download.actions} />
+      <PageHeader title="Dasbor" description="Angka usaha Anda untuk periode yang dipilih." actions={download.actions} />
       <div className="flex flex-col gap-4">
         <div className="rounded-card border border-line bg-surface p-[16px]">
-          <PeriodPicker legend="Periode dasbor" presets={REPORT_PRESETS} state={state} today={me.today} />
+          <PeriodPicker state={state} today={me.today} />
         </div>
         {download.status}
 
@@ -234,35 +236,35 @@ export function DashboardView() {
           </div>
         )}
 
-        {data && k && p && (
+        {data && k && (
           <div className={cn("flex flex-col gap-4", dashboard.state.status === "loading" && "opacity-60")}>
             {k.total_inflow === 0 && k.total_outflow === 0 ? (
               <EmptyState title="Belum ada catatan pada periode ini" description="Pilih periode lain, atau catat pemasukan dan pengeluaran dari halaman kas." />
             ) : (
               <>
                 <SummaryStrip label="Angka utama" wideTiles={3}>
-                  <KpiTile label="Pendapatan" current={k.revenue} previous={p.revenue} goodWhenUp />
+                  <KpiTile label="Pendapatan" current={k.revenue} previous={p?.revenue} goodWhenUp />
                   <KpiTile
                     label="Laba Kotor"
                     current={k.gross_profit}
-                    previous={p.gross_profit}
+                    previous={p?.gross_profit}
                     goodWhenUp
-                    margin={{ label: "Margin Laba Kotor", now: k.gross_margin, before: p.gross_margin }}
+                    margin={{ label: "Margin Laba Kotor", now: k.gross_margin, before: p ? p.gross_margin : null }}
                   />
                   <KpiTile
                     label="Laba Bersih"
                     current={k.net_profit}
-                    previous={p.net_profit}
+                    previous={p?.net_profit}
                     goodWhenUp
-                    margin={{ label: "Margin Laba Bersih", now: netMargin(k), before: netMargin(p) }}
+                    margin={{ label: "Margin Laba Bersih", now: netMargin(k), before: p ? netMargin(p) : null }}
                   />
                 </SummaryStrip>
                 <SummaryStrip label="Pengeluaran utama" wideTiles={2}>
-                  <KpiTile label="HPP (Pembelian)" current={k.cogs} previous={p.cogs} goodWhenUp={false} />
-                  <KpiTile label="Biaya Operasional" current={k.opex} previous={p.opex} goodWhenUp={false} />
+                  <KpiTile label="HPP (Pembelian)" current={k.cogs} previous={p?.cogs} goodWhenUp={false} />
+                  <KpiTile label="Biaya Operasional" current={k.opex} previous={p?.opex} goodWhenUp={false} />
                 </SummaryStrip>
-                <SalesCard rows={data.sales_performance ?? []} />
-                <Charts dashboard={data} />
+                <SalesCard rows={data.sales_performance ?? []} compared={comparison !== null} />
+                <Charts dashboard={data} compare={comparison} />
                 <p className="text-base text-ink-soft">HPP dihitung dari total pembelian pada periode ini (aplikasi tidak mencatat stok).</p>
               </>
             )}

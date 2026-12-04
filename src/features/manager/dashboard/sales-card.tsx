@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Badge, DataTable, EmptyState } from "@/components/ui";
+import { Badge, DataTable, EmptyState, type DataColumn } from "@/components/ui";
 import type { SalesPerformanceRow } from "@/lib/api";
 import { formatIDR } from "@/lib/format";
 import { percent } from "../numbers";
 import { ChangeFigure } from "./change";
 import { TableSection } from "./table-section";
-import { isLinked, lacksRate, rateText, salesName, salesTakeaway, salesTotals } from "./sales";
+import { comparableRows, isLinked, lacksRate, rateText, salesName, salesTakeaway, salesTotals } from "./sales";
 
 const SETTINGS_PATH = "/pengaturan/karyawan/";
 
@@ -36,7 +36,15 @@ function incentiveLine(row: SalesPerformanceRow): string {
   return row.rate !== null && row.incentive !== null ? `Insentif ${rateText(row)} · ${formatIDR(row.incentive)}` : "Insentif: –";
 }
 
-export function SalesCard({ rows }: { rows: SalesPerformanceRow[] }) {
+const CHANGE_COLUMN: DataColumn<SalesPerformanceRow> = {
+  id: "change",
+  header: "Perubahan",
+  numeric: true,
+  cell: (row) => <ChangeFigure current={row.amount} previous={row.previous_amount} goodWhenUp />,
+};
+
+export function SalesCard({ rows: all, compared }: { rows: SalesPerformanceRow[]; compared: boolean }) {
+  const rows = comparableRows(all, compared);
   const totals = salesTotals(rows);
   const largest = Math.max(...rows.map((row) => row.amount), 1);
   const notes: ReactNode[] = [];
@@ -82,7 +90,7 @@ export function SalesCard({ rows }: { rows: SalesPerformanceRow[] }) {
               </span>
             ),
           },
-          { id: "change", header: "Perubahan", numeric: true, cell: (row) => <ChangeFigure current={row.amount} previous={row.previous_amount} goodWhenUp /> },
+          ...(compared ? [CHANGE_COLUMN] : []),
           { id: "share", header: "Bagian", numeric: true, cell: (row) => `${percent(totals.amount > 0 ? row.amount / totals.amount : 0)}%` },
           { id: "rate", header: "Rate", numeric: true, cell: (row) => rateText(row) },
           { id: "incentive", header: "Insentif", numeric: true, cell: (row) => (row.incentive === null ? "–" : formatIDR(row.incentive)) },
@@ -102,9 +110,11 @@ export function SalesCard({ rows }: { rows: SalesPerformanceRow[] }) {
             </div>
             {hasAlias(row) && <p className="text-ink-soft [overflow-wrap:anywhere]">Nama sales: {row.sales_name}</p>}
             <p className="text-ink-soft [overflow-wrap:anywhere]">{incentiveLine(row)}</p>
-            <p className="text-ink-soft">
-              Perubahan: <ChangeFigure current={row.amount} previous={row.previous_amount} goodWhenUp />
-            </p>
+            {compared && (
+              <p className="text-ink-soft">
+                Perubahan: <ChangeFigure current={row.amount} previous={row.previous_amount} goodWhenUp />
+              </p>
+            )}
           </div>
         )}
       />

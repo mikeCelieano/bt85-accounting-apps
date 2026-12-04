@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { CategoryKind, Dashboard } from "@/lib/api";
+import type { CategoryKind, Dashboard, DateRange } from "@/lib/api";
 import { buildTree, pathOf, resolvePath, viewPath, type Node } from "./breakdown";
 import { DetailPanel } from "./detail-panel";
 import { DonutCard } from "./donut-card";
@@ -15,7 +15,7 @@ const PANEL_PLACE = "lg:col-span-2 lg:col-start-1 lg:row-start-2";
  * "Rincian per kategori": a donut each for Pemasukan and Pengeluaran, and one detail panel for whatever was opened last.
  * The panel sits under the card it belongs to on a phone and across both cards from lg. Every step is a history entry.
  */
-export function BreakdownSection({ dashboard }: { dashboard: Dashboard }) {
+export function BreakdownSection({ dashboard, compare }: { dashboard: Dashboard; compare: DateRange | null }) {
   const introId = useId();
   const rows = useMemo(() => dashboard.breakdown ?? [], [dashboard.breakdown]);
   const trees = useMemo(() => ({ inflow: buildTree(rows, "inflow"), outflow: buildTree(rows, "outflow") }), [rows]);
@@ -89,6 +89,7 @@ export function BreakdownSection({ dashboard }: { dashboard: Dashboard }) {
               tree={trees[kind]}
               path={views[kind]}
               selected={selectedOn(kind)}
+              compared={compare !== null}
               onOpen={(node) => open(kind, node)}
               onPick={(node) => pick(kind, node)}
               onUp={(depth) => up(kind, depth)}
@@ -100,6 +101,7 @@ export function BreakdownSection({ dashboard }: { dashboard: Dashboard }) {
                 tree={trees[kind]}
                 node={detail.node}
                 period={dashboard.period}
+                compare={compare}
                 focusTick={focusTick}
                 onClose={() => close(kind)}
                 className={PANEL_PLACE}

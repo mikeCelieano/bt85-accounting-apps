@@ -23,6 +23,10 @@ export function salesTotals(rows: SalesPerformanceRow[]): { amount: number; ince
   };
 }
 
+/** Without a comparison, a name that sold only in the period before has nothing to show. */
+export const comparableRows = (rows: SalesPerformanceRow[], compared: boolean): SalesPerformanceRow[] =>
+  compared ? rows : rows.filter((row) => row.amount > 0);
+
 export const salesName = (row: SalesPerformanceRow): string => row.employee_name ?? row.sales_name;
 
 export function salesTakeaway(rows: SalesPerformanceRow[]): string {
