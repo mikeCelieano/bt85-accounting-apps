@@ -18,6 +18,7 @@ export { IconButton, IconButtonLink } from "./icon-button";
 export { LayerLink } from "./layer-link";
 export { MoneyInput } from "./money-input";
 export { MonthNavigator } from "./month-navigator";
+export { YearNavigator } from "./year-navigator";
 export { PageHeader } from "./page-header";
 export { PasswordField } from "./password-field";
 export { SearchField } from "./search-field";

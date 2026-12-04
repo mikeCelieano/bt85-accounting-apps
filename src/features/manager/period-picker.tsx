@@ -1,19 +1,21 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { DateField, SegmentedControl, Select } from "@/components/ui";
+import { DateField, MonthNavigator, SegmentedControl, YearNavigator } from "@/components/ui";
+import { usePhoneLayout } from "@/features/entries/viewport";
 import {
   comparisonPeriod,
   describePeriod,
   initialSelection,
-  monthOptions,
+  monthRange,
+  monthValue,
   PERIOD_MODES,
   periodProblem,
   resolvePeriod,
   selectMode,
-  selectMonth,
+  selectMonthValue,
   selectYear,
-  yearOptions,
+  yearRange,
   type Period,
   type PeriodMode,
   type PeriodSelection,
@@ -26,7 +28,8 @@ export type PeriodState = {
   comparison: Period | null;
   problem: string | null;
   setMode: (mode: PeriodMode) => void;
-  setMonth: (month: number) => void;
+  /** `YYYY-MM`. */
+  setMonth: (value: string) => void;
   setYear: (year: number) => void;
   setCustom: (custom: Period) => void;
 };
@@ -41,7 +44,7 @@ export function usePeriodState(today: string): PeriodState {
       comparison: comparisonPeriod(selection),
       problem: periodProblem(period),
       setMode: (mode) => setSelection((current) => selectMode(current, mode, today)),
-      setMonth: (month) => setSelection((current) => selectMonth(current, month, today)),
+      setMonth: (value) => setSelection((current) => selectMonthValue(current, value, today)),
       setYear: (year) => setSelection((current) => selectYear(current, year, today)),
       setCustom: (custom) => setSelection((current) => ({ ...current, custom })),
     };
@@ -50,49 +53,32 @@ export function usePeriodState(today: string): PeriodState {
 
 export function PeriodPicker({ state, today }: { state: PeriodState; today: string }) {
   const { selection, period, comparison, problem } = state;
-  const years = yearOptions(today);
-  const months = monthOptions(selection.year, today);
+  const phone = usePhoneLayout();
+  const months = monthRange(today);
+  const years = yearRange(today);
   return (
     <div className="flex flex-col gap-3">
       <SegmentedControl legend="Periode dasbor" options={PERIOD_MODES} value={selection.mode} onChange={state.setMode} />
-      <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
-        {selection.mode === "month" && (
-          <Select label="Bulan" value={selection.month} onChange={(event) => state.setMonth(Number(event.target.value))}>
-            {months.map((month) => (
-              <option key={month.value} value={month.value}>
-                {month.label}
-              </option>
-            ))}
-          </Select>
-        )}
-        {selection.mode !== "custom" && (
-          <Select label="Tahun" value={selection.year} onChange={(event) => state.setYear(Number(event.target.value))}>
-            {years.map((year) => (
-              <option key={year} value={year}>
-                {year}
-              </option>
-            ))}
-          </Select>
-        )}
-        {selection.mode === "custom" && (
-          <>
-            <DateField
-              label="Dari tanggal"
-              value={selection.custom.from}
-              max={today}
-              today={today}
-              onChange={(from) => state.setCustom({ ...selection.custom, from })}
-            />
-            <DateField
-              label="Sampai tanggal"
-              value={selection.custom.to}
-              max={today}
-              today={today}
-              onChange={(to) => state.setCustom({ ...selection.custom, to })}
-            />
-          </>
-        )}
-      </div>
+      {selection.mode === "month" && <MonthNavigator compact={phone} value={monthValue(selection)} min={months.min} max={months.max} onChange={state.setMonth} />}
+      {selection.mode === "year" && <YearNavigator compact={phone} value={selection.year} min={years.min} max={years.max} onChange={state.setYear} />}
+      {selection.mode === "custom" && (
+        <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
+          <DateField
+            label="Dari tanggal"
+            value={selection.custom.from}
+            max={today}
+            today={today}
+            onChange={(from) => state.setCustom({ ...selection.custom, from })}
+          />
+          <DateField
+            label="Sampai tanggal"
+            value={selection.custom.to}
+            max={today}
+            today={today}
+            onChange={(to) => state.setCustom({ ...selection.custom, to })}
+          />
+        </div>
+      )}
       {problem && (
         <p role="alert" className="text-base font-semibold text-bahaya">
           {problem}

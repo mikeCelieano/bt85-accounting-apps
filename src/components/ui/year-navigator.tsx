@@ -2,7 +2,9 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useId } from "react";
-import { Button, cn, Select } from "@/components/ui";
+import { Button } from "./button";
+import { cn } from "./cn";
+import { Select } from "./select";
 
 const STEP_BUTTON =
   "inline-flex min-h-target shrink-0 items-center justify-center gap-2 rounded-control border border-edge bg-surface px-[12px] font-bold text-ink hover:bg-sunken aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:bg-sunken aria-disabled:text-placeholder";

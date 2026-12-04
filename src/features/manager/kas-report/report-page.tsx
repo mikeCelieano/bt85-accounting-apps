@@ -2,7 +2,7 @@
 
 import { Columns3, FileSpreadsheet, FileText } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button, DataTable, EmptyState, MonthNavigator, PageHeader, Select, SkeletonList, type DataColumn } from "@/components/ui";
+import { Button, DataTable, EmptyState, MonthNavigator, PageHeader, Select, SkeletonList, YearNavigator, type DataColumn } from "@/components/ui";
 import { getKasReport, type KasReport } from "@/lib/api";
 import { usePhoneLayout } from "@/features/entries/viewport";
 import { useMe } from "@/lib/auth";
@@ -17,7 +17,6 @@ import { useHiddenColumns } from "./column-choice";
 import { ColumnChooser } from "./column-chooser";
 import { DayCards, ReportCards } from "./report-cards";
 import { ReportTable } from "./report-table";
-import { YearNavigator } from "./year-navigator";
 
 const ALL_KAS = "";
 const HISTORY_YEARS = 9;

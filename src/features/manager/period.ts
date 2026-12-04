@@ -1,4 +1,4 @@
-import { formatDateSafe, MONTH_NAMES } from "@/lib/format";
+import { formatDateSafe } from "@/lib/format";
 
 export type Period = { from: string; to: string };
 
@@ -55,36 +55,38 @@ export function comparisonPeriod(selection: PeriodSelection): Period | null {
   }
 }
 
-/** Newest first. */
-export function yearOptions(today: string): number[] {
-  const current = yearOfDate(today);
-  const options: number[] = [];
-  for (let year = current; year >= Math.min(FIRST_YEAR, current); year -= 1) options.push(year);
-  return options;
+/** The earliest and latest month the picker offers, `YYYY-MM`. */
+export function monthRange(today: string): { min: string; max: string } {
+  return { min: `${pad(Math.min(FIRST_YEAR, yearOfDate(today)), 4)}-01`, max: today.slice(0, 7) };
 }
 
-/** January to December, and in the current year only up to this month. */
-export function monthOptions(year: number, today: string): { value: number; label: string }[] {
-  const last = year === yearOfDate(today) ? monthOfDate(today) : 12;
-  return MONTH_NAMES.slice(0, last).map((label, index) => ({ value: index + 1, label }));
+export function yearRange(today: string): { min: number; max: number } {
+  const current = yearOfDate(today);
+  return { min: Math.min(FIRST_YEAR, current), max: current };
 }
+
+export const monthValue = (selection: PeriodSelection): string => `${pad(selection.year, 4)}-${pad(selection.month)}`;
+
+const MONTH_VALUE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export function selectMode(selection: PeriodSelection, mode: PeriodMode, today: string): PeriodSelection {
   if (mode === "custom" && selection.mode !== "custom") return { ...selection, mode, custom: resolvePeriod(selection, today) };
   return { ...selection, mode };
 }
 
-/** A month that does not exist yet in the chosen year moves back to the latest one that does. */
-export function selectYear(selection: PeriodSelection, year: number, today: string): PeriodSelection {
-  const years = yearOptions(today);
-  const chosen = Math.min(Math.max(year, years[years.length - 1]), years[0]);
-  const months = monthOptions(chosen, today);
-  return { ...selection, year: chosen, month: Math.min(selection.month, months[months.length - 1].value) };
+/** Sets year and month together; a month outside what is offered moves to the nearest one inside. */
+export function selectMonthValue(selection: PeriodSelection, value: string, today: string): PeriodSelection {
+  if (!MONTH_VALUE.test(value)) return selection;
+  const { min, max } = monthRange(today);
+  const chosen = value < min ? min : value > max ? max : value;
+  return { ...selection, year: Number(chosen.slice(0, 4)), month: Number(chosen.slice(5, 7)) };
 }
 
-export function selectMonth(selection: PeriodSelection, month: number, today: string): PeriodSelection {
-  const months = monthOptions(selection.year, today);
-  return { ...selection, month: Math.min(Math.max(month, 1), months[months.length - 1].value) };
+/** A month that does not exist yet in the chosen year moves back to the latest one that does. */
+export function selectYear(selection: PeriodSelection, year: number, today: string): PeriodSelection {
+  const { min, max } = yearRange(today);
+  const chosen = Math.min(Math.max(year, min), max);
+  return { ...selection, year: chosen, month: Math.min(selection.month, chosen === max ? monthOfDate(today) : 12) };
 }
 
 /** "01/11/2026 sampai 30/11/2026"; a single day is one date. */

@@ -2,7 +2,7 @@
 
 import { Menu as MenuIcon, PanelLeftOpen, X } from "lucide-react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState, useTransition, type MouseEvent } from "react";
+import { Suspense, useEffect, useRef, useState, useTransition, type MouseEvent, type PointerEvent } from "react";
 import type { MyContext } from "@/lib/auth";
 import { APP_NAME } from "@/lib/config";
 import { Button } from "@/components/ui/button";
@@ -21,8 +21,16 @@ function PageTitle({ me }: { me: MyContext }) {
   return title ? <p className="min-w-0 flex-1 truncate text-lg font-bold text-ink" title={title}>{title}</p> : null;
 }
 
+function onBackdrop(event: MouseEvent<HTMLDialogElement> | PointerEvent<HTMLDialogElement>): boolean {
+  if (event.target !== event.currentTarget) return false;
+  const box = event.currentTarget.getBoundingClientRect();
+  return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+}
+
 function Drawer({ me, open, onClose }: { me: MyContext; open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  // A drag that starts inside the drawer and ends on the backdrop also clicks the dialog; only a press that starts outside closes it.
+  const pressedOutside = useRef(false);
   const router = useRouter();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -70,6 +78,13 @@ function Drawer({ me, open, onClose }: { me: MyContext; open: boolean; onClose: 
       data-surface="dark"
       aria-label="Menu"
       onKeyDown={keepFocusInside}
+      onPointerDown={(event) => {
+        pressedOutside.current = onBackdrop(event);
+      }}
+      onClick={(event) => {
+        if (pressedOutside.current && onBackdrop(event)) close();
+        pressedOutside.current = false;
+      }}
       onCancel={(event) => {
         event.preventDefault();
         close();
